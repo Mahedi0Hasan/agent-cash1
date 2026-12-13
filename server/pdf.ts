@@ -2,7 +2,7 @@
 // embedded subsetted Noto Sans Bengali + Noto Sans, SIL OFL 1.1).
 // Built on the server (Vercel API route) and returned as a file download.
 
-import "regenerator-runtime/runtime";
+import "regenerator-runtime/runtime.js";
 import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import {

@@ -2,9 +2,9 @@
 // derived totals and deterministic mistake checks. Amounts are integer paisa.
 
 import { asc, eq } from "drizzle-orm";
-import * as schema from "./schema";
-import type { Db } from "./db";
-import type { DayData, TxType } from "../shared/types";
+import * as schema from "./schema.js";
+import type { Db } from "./db.js";
+import type { DayData, TxType } from "../shared/types.js";
 
 export type { DayData, TxType };
 

@@ -10,8 +10,8 @@ BENGALI_BOLD_B64,
 BENGALI_REGULAR_B64,
 LATIN_BOLD_B64,
 LATIN_REGULAR_B64,
-} from "./pdfFonts";
-import { DENOMINATIONS, TX_LABELS, formatTaka, type DayData } from "./hisab";
+} from "./pdfFonts.js";
+import { DENOMINATIONS, TX_LABELS, formatTaka, type DayData } from "./hisab.js";
 
 function b64ToBytes(b64: string): Uint8Array {
   const bin = atob(b64);

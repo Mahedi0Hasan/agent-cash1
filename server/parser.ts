@@ -8,7 +8,7 @@
 // OPENAI_API_KEY is set, server/llm.ts is tried first and this parser is
 // the fallback (see server/agent.ts).
 
-import type { AgentPage, TxType } from "../shared/types";
+import type { AgentPage, TxType } from "../shared/types.js";
 
 export interface AgentOp {
   op:

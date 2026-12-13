@@ -3,8 +3,8 @@
 // The client also fetches this as a blob for the in-app preview and the
 // share sheet, so no blob storage is needed.
 
-import { getDb } from "../server/db";
-import { generateDayPdf } from "../server/actions-core";
+import { getDb } from "../server/db.js";
+import { generateDayPdf } from "../server/actions-core.js";
 
 export const config = { runtime: "nodejs" };
 

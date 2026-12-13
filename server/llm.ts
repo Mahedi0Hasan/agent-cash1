@@ -6,8 +6,8 @@
 // with no key and no cost.
 
 import { z } from "zod";
-import type { AgentOp, ParsedCommand } from "./parser";
-import type { AgentPage, DayData } from "../shared/types";
+import type { AgentOp, ParsedCommand } from "./parser.js";
+import type { AgentPage, DayData } from "../shared/types.js";
 
 const opsSchema = z.object({
   ops: z

@@ -7,10 +7,10 @@
 // is session-only (client state).
 
 import { asc, eq } from "drizzle-orm";
-import * as schema from "./schema";
-import type { Db } from "./db";
-import { parseCommand, type AgentOp } from "./parser";
-import { parseWithLlm } from "./llm";
+import * as schema from "./schema.js";
+import type { Db } from "./db.js";
+import { parseCommand, type AgentOp } from "./parser.js";
+import { parseWithLlm } from "./llm.js";
 import {
   DENOMINATIONS,
   TX_LABELS,
@@ -20,8 +20,8 @@ import {
   bnWords,
   spokenTaka,
   taka,
-} from "./hisab";
-import type { AgentPage, AgentResult } from "../shared/types";
+} from "./hisab.js";
+import type { AgentPage, AgentResult } from "../shared/types.js";
 
 export type { AgentPage };
 

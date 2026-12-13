@@ -18,7 +18,7 @@
 // fallback in dev, via dynamic import so they never load on Vercel.
 
 import type { LibSQLDatabase } from "drizzle-orm/libsql/driver-core";
-import * as schema from "./schema";
+import * as schema from "./schema.js";
 
 export type Db = LibSQLDatabase<typeof schema>;
 

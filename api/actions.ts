@@ -4,8 +4,8 @@
 // The PDF download lives in api/pdf.ts.
 
 import { ZodError } from "zod";
-import { getDb } from "../server/db";
-import { actions, type ActionName } from "../server/actions-core";
+import { getDb } from "../server/db.js";
+import { actions, type ActionName } from "../server/actions-core.js";
 
 export const config = { runtime: "nodejs" };
 

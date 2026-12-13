@@ -9,8 +9,15 @@
 // works without running migrations by hand. The app starts empty — no
 // seeded rows; this is a real money ledger.
 
-import { createClient } from "@libsql/client";
-import { drizzle, type LibSQLDatabase } from "drizzle-orm/libsql";
+// NOTE: on Vercel everything database-related must come from the "/web"
+// entries ("@libsql/client/web", "drizzle-orm/libsql/web") — pure HTTP,
+// no native binary. The default Node entries load the native `libsql`
+// package (drizzle-orm/libsql's driver imports it too), which crashes
+// Vercel serverless functions at import time (FUNCTION_INVOCATION_FAILED).
+// The native entries are only loaded for the local file-database
+// fallback in dev, via dynamic import so they never load on Vercel.
+
+import type { LibSQLDatabase } from "drizzle-orm/libsql/driver-core";
 import * as schema from "./schema";
 
 export type Db = LibSQLDatabase<typeof schema>;
@@ -73,22 +80,32 @@ export function getDb(): Promise<Db> {
     dbPromise = (async () => {
       const url = process.env.TURSO_DATABASE_URL;
       const authToken = process.env.TURSO_AUTH_TOKEN;
-      let client;
-      if (url) {
-        client = createClient({ url, authToken });
-      } else if (process.env.VERCEL) {
-        console.warn(
-          "TURSO_DATABASE_URL is not set — using an ephemeral /tmp file database. " +
-            "Hisab data will NOT persist. Set TURSO_DATABASE_URL and TURSO_AUTH_TOKEN.",
-        );
-        client = createClient({ url: "file:/tmp/agent-cash-local.db" });
-      } else {
-        client = createClient({ url: "file:local.db" });
+      if (url || process.env.VERCEL) {
+        if (!url) {
+          console.warn(
+            "TURSO_DATABASE_URL is not set — hisab data will NOT persist. " +
+              "Set TURSO_DATABASE_URL and TURSO_AUTH_TOKEN.",
+          );
+        }
+        const { createClient } = await import("@libsql/client/web");
+        const { drizzle } = await import("drizzle-orm/libsql/web");
+        const client = createClient({
+          url: url ?? "libsql://invalid.invalid",
+          authToken,
+        });
+        for (const sql of CREATE_TABLES) {
+          await client.execute(sql);
+        }
+        return drizzle(client, { schema });
       }
+      // Local dev only: native client + file database, zero setup.
+      const { createClient } = await import("@libsql/client");
+      const { drizzle } = await import("drizzle-orm/libsql");
+      const client = createClient({ url: "file:local.db" });
       for (const sql of CREATE_TABLES) {
         await client.execute(sql);
       }
-      return drizzle(client, { schema });
+      return drizzle(client, { schema }) as Db;
     })();
   }
   return dbPromise;

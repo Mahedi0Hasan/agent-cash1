@@ -12,7 +12,8 @@ import { eq } from "drizzle-orm";
 import * as schema from "./schema";
 import type { Db } from "./db";
 import { DENOMINATIONS, loadDay } from "./hisab";
-import { buildDayPdf } from "./pdf";
+// pdf.ts (pdf-lib + fontkit + embedded fonts) is imported lazily inside
+// generateDayPdf so the actions function never loads it at startup.
 import { runAgentCommand } from "./agent";
 import type { AgentResult, DayData } from "../shared/types";
 
@@ -238,6 +239,7 @@ export async function generateDayPdf(
 ): Promise<{ bytes: Uint8Array; fileName: string }> {
   const parsedDate = dateArg.parse(date);
   const day = await loadDay(db, parsedDate);
+  const { buildDayPdf } = await import("./pdf");
   const bytes = await buildDayPdf(day);
   const header = String.fromCharCode(...bytes.slice(0, 4));
   if (header !== "%PDF") throw new Error("PDF তৈরি হয়নি — আবার চেষ্টা করো।");

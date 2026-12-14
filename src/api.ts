@@ -1,25 +1,61 @@
 // Typed API client for the Vercel serverless routes.
-// JSON actions go to POST /api/actions; the PDF comes from GET /api/pdf
-// as a blob so the preview, share sheet and download all use the same file.
+// JSON actions go to POST /api/actions; auth to POST /api/auth (session
+// cookie); the PDF comes from GET /api/pdf as a blob so the preview,
+// share sheet and download all use the same file. A 401 from any route
+// throws ApiError with status 401 so the app can return to the login
+// screen.
 
 import type { AgentPage, AgentResult, DayData, TxType } from "../shared/types";
 
 export type { AgentPage, AgentResult, DayData, TxType };
 
-async function call<T>(action: string, args: unknown): Promise<T> {
-  const res = await fetch("/api/actions", {
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function postJson<T>(url: string, body: unknown): Promise<T> {
+  const res = await fetch(url, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ action, args }),
+    body: JSON.stringify(body),
   });
   const data = (await res.json().catch(() => null)) as
     | { result?: T; error?: string }
     | null;
   if (!res.ok || !data || data.error) {
-    throw new Error(data?.error ?? "কাজটা হয়নি — আবার চেষ্টা করো।");
+    if (res.status === 401 && url === "/api/actions") {
+      window.dispatchEvent(new Event("hisab:unauthorized"));
+    }
+    throw new ApiError(data?.error ?? "কাজটা হয়নি — আবার চেষ্টা করো।", res.status);
   }
   return data.result as T;
 }
+
+async function call<T>(action: string, args: unknown): Promise<T> {
+  return postJson<T>("/api/actions", { action, args });
+}
+
+export interface AuthUser {
+  id: number;
+  email: string;
+}
+
+export const auth = {
+  me: () => postJson<{ user: AuthUser | null }>("/api/auth", { action: "me" }),
+  signup: (email: string, password: string) =>
+    postJson<{ user: AuthUser }>("/api/auth", { action: "signup", email, password }),
+  login: (email: string, password: string) =>
+    postJson<{ user: AuthUser }>("/api/auth", { action: "login", email, password }),
+  logout: () => postJson<{ ok: boolean }>("/api/auth", { action: "logout" }),
+  forgot: (email: string) =>
+    postJson<{ message: string }>("/api/auth", { action: "forgot", email }),
+  reset: (token: string, password: string) =>
+    postJson<{ message: string }>("/api/auth", { action: "reset", token, password }),
+};
 
 export interface GrandArgs {
   date: string;
@@ -78,7 +114,10 @@ export const api = {
     const res = await fetch(`/api/pdf?date=${encodeURIComponent(args.date)}`);
     if (!res.ok) {
       const data = (await res.json().catch(() => null)) as { error?: string } | null;
-      throw new Error(data?.error ?? "PDF তৈরি হয়নি — আবার চেষ্টা করো।");
+      if (res.status === 401) {
+        window.dispatchEvent(new Event("hisab:unauthorized"));
+      }
+      throw new ApiError(data?.error ?? "PDF তৈরি হয়নি — আবার চেষ্টা করো।", res.status);
     }
     const blob = await res.blob();
     const fileName = `hisab-${args.date}.pdf`;

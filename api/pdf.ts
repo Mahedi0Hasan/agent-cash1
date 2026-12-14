@@ -5,6 +5,7 @@
 
 import { getDb } from "../server/db.js";
 import { generateDayPdf } from "../server/actions-core.js";
+import { getSessionUser } from "../server/auth.js";
 
 export const config = { runtime: "nodejs" };
 
@@ -12,7 +13,14 @@ export async function GET(req: Request): Promise<Response> {
   const date = new URL(req.url).searchParams.get("date") ?? "";
   try {
     const db = await getDb();
-    const { bytes, fileName } = await generateDayPdf(db, date);
+    const user = await getSessionUser(db, req);
+    if (!user) {
+      return new Response(JSON.stringify({ error: "লগইন করো।" }), {
+        status: 401,
+        headers: { "content-type": "application/json; charset=utf-8" },
+      });
+    }
+    const { bytes, fileName } = await generateDayPdf(db, user.id, date);
     return new Response(bytes as BodyInit, {
       status: 200,
       headers: {

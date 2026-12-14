@@ -8,7 +8,7 @@
 // Amounts are integer paisa everywhere; the app starts empty.
 
 import { z } from "zod";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import * as schema from "./schema.js";
 import type { Db } from "./db.js";
 import { DENOMINATIONS, loadDay } from "./hisab.js";
@@ -38,11 +38,11 @@ export interface GrandInput {
 }
 
 /** Save Grand Balance, enforcing the Input Grand Balance lock server-side. */
-export async function saveGrand(db: Db, date: string, input: GrandInput) {
+export async function saveGrand(db: Db, userId: number, date: string, input: GrandInput) {
   const [existing] = await db
     .select()
     .from(schema.grandBalance)
-    .where(eq(schema.grandBalance.date, date));
+    .where(and(eq(schema.grandBalance.userId, userId), eq(schema.grandBalance.date, date)));
   if (
     existing &&
     existing.locked === 1 &&
@@ -52,33 +52,34 @@ export async function saveGrand(db: Db, date: string, input: GrandInput) {
   }
   await db
     .insert(schema.grandBalance)
-    .values({ date, ...input, locked: existing?.locked ?? 0, updatedAt: new Date() })
+    .values({ userId, date, ...input, locked: existing?.locked ?? 0, updatedAt: new Date() })
     .onConflictDoUpdate({
-      target: schema.grandBalance.date,
+      target: [schema.grandBalance.userId, schema.grandBalance.date],
       set: { ...input, updatedAt: new Date() },
     });
 }
 
 export const actions = {
-  async getDay(db: Db, rawArgs: unknown): Promise<DayData> {
+  async getDay(db: Db, userId: number, rawArgs: unknown): Promise<DayData> {
     const args = z.object({ date: dateArg }).parse(rawArgs);
-    return loadDay(db, args.date);
+    return loadDay(db, userId, args.date);
   },
 
-  async saveLedger(db: Db, rawArgs: unknown): Promise<{ ok: boolean }> {
+  async saveLedger(db: Db, userId: number, rawArgs: unknown): Promise<{ ok: boolean }> {
     const args = z
       .object({ date: dateArg, openingPaisa: paisa, countedCashPaisa: paisaOrNull })
       .parse(rawArgs);
     await db
       .insert(schema.daySheets)
       .values({
+        userId,
         date: args.date,
         openingPaisa: args.openingPaisa,
         countedCashPaisa: args.countedCashPaisa,
         updatedAt: new Date(),
       })
       .onConflictDoUpdate({
-        target: schema.daySheets.date,
+        target: [schema.daySheets.userId, schema.daySheets.date],
         set: {
           openingPaisa: args.openingPaisa,
           countedCashPaisa: args.countedCashPaisa,
@@ -88,7 +89,7 @@ export const actions = {
     return { ok: true };
   },
 
-  async addTransaction(db: Db, rawArgs: unknown): Promise<{ id: number }> {
+  async addTransaction(db: Db, userId: number, rawArgs: unknown): Promise<{ id: number }> {
     const args = z
       .object({
         date: dateArg,
@@ -100,6 +101,7 @@ export const actions = {
     const [row] = await db
       .insert(schema.transactions)
       .values({
+        userId,
         date: args.date,
         type: args.type,
         amountPaisa: args.amountPaisa,
@@ -109,13 +111,17 @@ export const actions = {
     return { id: row?.id ?? 0 };
   },
 
-  async deleteTransaction(db: Db, rawArgs: unknown): Promise<{ ok: boolean }> {
+  async deleteTransaction(db: Db, userId: number, rawArgs: unknown): Promise<{ ok: boolean }> {
     const args = z.object({ id: z.number().int().positive() }).parse(rawArgs);
-    await db.delete(schema.transactions).where(eq(schema.transactions.id, args.id));
+    await db
+      .delete(schema.transactions)
+      .where(
+        and(eq(schema.transactions.id, args.id), eq(schema.transactions.userId, userId)),
+      );
     return { ok: true };
   },
 
-  async saveOpeningClosing(db: Db, rawArgs: unknown): Promise<{ ok: boolean }> {
+  async saveOpeningClosing(db: Db, userId: number, rawArgs: unknown): Promise<{ ok: boolean }> {
     const args = z
       .object({
         date: dateArg,
@@ -132,43 +138,46 @@ export const actions = {
     };
     await db
       .insert(schema.openingClosing)
-      .values({ date: args.date, ...values })
-      .onConflictDoUpdate({ target: schema.openingClosing.date, set: values });
+      .values({ userId, date: args.date, ...values })
+      .onConflictDoUpdate({
+        target: [schema.openingClosing.userId, schema.openingClosing.date],
+        set: values,
+      });
     return { ok: true };
   },
 
-  async saveGrandBalance(db: Db, rawArgs: unknown): Promise<{ ok: boolean }> {
+  async saveGrandBalance(db: Db, userId: number, rawArgs: unknown): Promise<{ ok: boolean }> {
     const args = grandArgs.parse(rawArgs);
-    await saveGrand(db, args.date, args);
+    await saveGrand(db, userId, args.date, args);
     return { ok: true };
   },
 
-  async setGrandLock(db: Db, rawArgs: unknown): Promise<{ ok: boolean }> {
+  async setGrandLock(db: Db, userId: number, rawArgs: unknown): Promise<{ ok: boolean }> {
     const args = z.object({ date: dateArg, locked: z.boolean() }).parse(rawArgs);
     await db
       .insert(schema.grandBalance)
-      .values({ date: args.date, locked: args.locked ? 1 : 0, updatedAt: new Date() })
+      .values({ userId, date: args.date, locked: args.locked ? 1 : 0, updatedAt: new Date() })
       .onConflictDoUpdate({
-        target: schema.grandBalance.date,
+        target: [schema.grandBalance.userId, schema.grandBalance.date],
         set: { locked: args.locked ? 1 : 0, updatedAt: new Date() },
       });
     return { ok: true };
   },
 
-  async nextToCashRegister(db: Db, rawArgs: unknown): Promise<DayData> {
+  async nextToCashRegister(db: Db, userId: number, rawArgs: unknown): Promise<DayData> {
     const args = grandArgs.parse(rawArgs);
-    await saveGrand(db, args.date, args);
+    await saveGrand(db, userId, args.date, args);
     await db
       .insert(schema.cashRegister)
-      .values({ date: args.date, inputPaisa: args.cashRegisterPaisa, updatedAt: new Date() })
+      .values({ userId, date: args.date, inputPaisa: args.cashRegisterPaisa, updatedAt: new Date() })
       .onConflictDoUpdate({
-        target: schema.cashRegister.date,
+        target: [schema.cashRegister.userId, schema.cashRegister.date],
         set: { inputPaisa: args.cashRegisterPaisa, updatedAt: new Date() },
       });
-    return loadDay(db, args.date);
+    return loadDay(db, userId, args.date);
   },
 
-  async saveCashRegister(db: Db, rawArgs: unknown): Promise<{ ok: boolean }> {
+  async saveCashRegister(db: Db, userId: number, rawArgs: unknown): Promise<{ ok: boolean }> {
     const args = z
       .object({
         date: dateArg,
@@ -188,16 +197,22 @@ export const actions = {
       .parse(rawArgs);
     await db
       .insert(schema.cashRegister)
-      .values({ date: args.date, inputPaisa: args.inputPaisa, updatedAt: new Date() })
+      .values({ userId, date: args.date, inputPaisa: args.inputPaisa, updatedAt: new Date() })
       .onConflictDoUpdate({
-        target: schema.cashRegister.date,
+        target: [schema.cashRegister.userId, schema.cashRegister.date],
         set: { inputPaisa: args.inputPaisa, updatedAt: new Date() },
       });
     await db
       .delete(schema.cashRegisterLines)
-      .where(eq(schema.cashRegisterLines.date, args.date));
+      .where(
+        and(
+          eq(schema.cashRegisterLines.userId, userId),
+          eq(schema.cashRegisterLines.date, args.date),
+        ),
+      );
     for (const [i, l] of args.lines.entries()) {
       await db.insert(schema.cashRegisterLines).values({
+        userId,
         date: args.date,
         name: l.name,
         amountPaisa: l.amountPaisa,
@@ -209,16 +224,16 @@ export const actions = {
       const count = found?.count ?? 0;
       await db
         .insert(schema.noteCounts)
-        .values({ date: args.date, denomination: d, count })
+        .values({ userId, date: args.date, denomination: d, count })
         .onConflictDoUpdate({
-          target: [schema.noteCounts.date, schema.noteCounts.denomination],
+          target: [schema.noteCounts.userId, schema.noteCounts.date, schema.noteCounts.denomination],
           set: { count },
         });
     }
     return { ok: true };
   },
 
-  async agentCommand(db: Db, rawArgs: unknown): Promise<AgentResult> {
+  async agentCommand(db: Db, userId: number, rawArgs: unknown): Promise<AgentResult> {
     const args = z
       .object({
         date: dateArg,
@@ -226,7 +241,7 @@ export const actions = {
         text: z.string().trim().min(1).max(1000),
       })
       .parse(rawArgs);
-    return runAgentCommand(db, args.date, args.page, args.text);
+    return runAgentCommand(db, userId, args.date, args.page, args.text);
   },
 };
 
@@ -235,10 +250,11 @@ export type ActionName = keyof typeof actions;
 /** Build the day's PDF bytes (served by api/pdf.ts as a file download). */
 export async function generateDayPdf(
   db: Db,
+  userId: number,
   date: string,
 ): Promise<{ bytes: Uint8Array; fileName: string }> {
   const parsedDate = dateArg.parse(date);
-  const day = await loadDay(db, parsedDate);
+  const day = await loadDay(db, userId, parsedDate);
   const { buildDayPdf } = await import("./pdf.js");
   const bytes = await buildDayPdf(day);
   const header = String.fromCharCode(...bytes.slice(0, 4));

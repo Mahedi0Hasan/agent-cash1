@@ -1,7 +1,7 @@
 // Shared hisab logic: money formatting, Bengali number words, day loading,
 // derived totals and deterministic mistake checks. Amounts are integer paisa.
 
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import * as schema from "./schema.js";
 import type { Db } from "./db.js";
 import type { DayData, TxType } from "../shared/types.js";
@@ -89,34 +89,34 @@ export function spokenTaka(paisa: number): string {
   return out;
 }
 
-export async function loadDay(db: Db, date: string): Promise<DayData> {
-  const [sheet] = await db.select().from(schema.daySheets).where(eq(schema.daySheets.date, date));
+export async function loadDay(db: Db, userId: number, date: string): Promise<DayData> {
+  const [sheet] = await db.select().from(schema.daySheets).where(and(eq(schema.daySheets.userId, userId), eq(schema.daySheets.date, date)));
   const txs = await db
     .select()
     .from(schema.transactions)
-    .where(eq(schema.transactions.date, date))
+    .where(and(eq(schema.transactions.userId, userId), eq(schema.transactions.date, date)))
     .orderBy(asc(schema.transactions.id));
   const [oc] = await db
     .select()
     .from(schema.openingClosing)
-    .where(eq(schema.openingClosing.date, date));
+    .where(and(eq(schema.openingClosing.userId, userId), eq(schema.openingClosing.date, date)));
   const [gb] = await db
     .select()
     .from(schema.grandBalance)
-    .where(eq(schema.grandBalance.date, date));
+    .where(and(eq(schema.grandBalance.userId, userId), eq(schema.grandBalance.date, date)));
   const [cr] = await db
     .select()
     .from(schema.cashRegister)
-    .where(eq(schema.cashRegister.date, date));
+    .where(and(eq(schema.cashRegister.userId, userId), eq(schema.cashRegister.date, date)));
   const lines = await db
     .select()
     .from(schema.cashRegisterLines)
-    .where(eq(schema.cashRegisterLines.date, date))
+    .where(and(eq(schema.cashRegisterLines.userId, userId), eq(schema.cashRegisterLines.date, date)))
     .orderBy(asc(schema.cashRegisterLines.sort), asc(schema.cashRegisterLines.id));
   const notes = await db
     .select()
     .from(schema.noteCounts)
-    .where(eq(schema.noteCounts.date, date));
+    .where(and(eq(schema.noteCounts.userId, userId), eq(schema.noteCounts.date, date)));
 
   const opening = sheet?.openingPaisa ?? 0;
   const sum = (t: TxType) =>

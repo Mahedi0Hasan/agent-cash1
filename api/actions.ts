@@ -6,6 +6,7 @@
 import { ZodError } from "zod";
 import { getDb } from "../server/db.js";
 import { actions, type ActionName } from "../server/actions-core.js";
+import { getSessionUser } from "../server/auth.js";
 
 export const config = { runtime: "nodejs" };
 
@@ -29,7 +30,9 @@ export async function POST(req: Request): Promise<Response> {
   }
   try {
     const db = await getDb();
-    const result = await actions[name as ActionName](db, payload.args ?? {});
+    const user = await getSessionUser(db, req);
+    if (!user) return json({ error: "লগইন করো।" }, 401);
+    const result = await actions[name as ActionName](db, user.id, payload.args ?? {});
     return json({ result });
   } catch (err) {
     if (err instanceof ZodError) {

@@ -6,7 +6,7 @@
 // totals (amounts spoken in Bengali number words). The conversation itself
 // is session-only (client state).
 
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import * as schema from "./schema.js";
 import type { Db } from "./db.js";
 import { parseCommand, type AgentOp } from "./parser.js";
@@ -29,11 +29,12 @@ const toPaisa = (takaAmount: number) => Math.round(takaAmount * 100);
 
 export async function runAgentCommand(
   db: Db,
+  userId: number,
   date: string,
   page: AgentPage,
   text: string,
 ): Promise<AgentResult> {
-  const before = await loadDay(db, date);
+  const before = await loadDay(db, userId, date);
   const parsed = (await parseWithLlm(page, before, text)) ?? parseCommand(text, page);
 
   const applied: string[] = [];
@@ -55,6 +56,7 @@ export async function runAgentCommand(
           break;
         }
         await db.insert(schema.transactions).values({
+          userId,
           date,
           type: op.txType,
           amountPaisa: amt,
@@ -72,14 +74,14 @@ export async function runAgentCommand(
           problems.push("পরিমাণটা বোঝা যায়নি।");
           break;
         }
-        const day = await loadDay(db, date);
+        const day = await loadDay(db, userId, date);
         const opening = op.op === "set_ledger_opening" ? amt : day.ledger.openingPaisa;
         const counted = op.op === "set_counted_cash" ? amt : day.ledger.countedCashPaisa;
         await db
           .insert(schema.daySheets)
-          .values({ date, openingPaisa: opening, countedCashPaisa: counted, updatedAt: new Date() })
+          .values({ userId, date, openingPaisa: opening, countedCashPaisa: counted, updatedAt: new Date() })
           .onConflictDoUpdate({
-            target: schema.daySheets.date,
+            target: [schema.daySheets.userId, schema.daySheets.date],
             set: { openingPaisa: opening, countedCashPaisa: counted, updatedAt: new Date() },
           });
         const label = op.op === "set_ledger_opening" ? "Opening Balance" : "গোনা নগদ";
@@ -93,7 +95,7 @@ export async function runAgentCommand(
           problems.push("পরিমাণটা বোঝা যায়নি।");
           break;
         }
-        const day = await loadDay(db, date);
+        const day = await loadDay(db, userId, date);
         const values = {
           openingPaisa: op.op === "set_oc_opening" ? amt : day.openingClosing.openingPaisa,
           agentGivePaisa: op.op === "set_agent_give" ? amt : day.openingClosing.agentGivePaisa,
@@ -102,8 +104,11 @@ export async function runAgentCommand(
         };
         await db
           .insert(schema.openingClosing)
-          .values({ date, ...values })
-          .onConflictDoUpdate({ target: schema.openingClosing.date, set: values });
+          .values({ userId, date, ...values })
+          .onConflictDoUpdate({
+            target: [schema.openingClosing.userId, schema.openingClosing.date],
+            set: values,
+          });
         const label =
           op.op === "set_oc_opening"
             ? "Opening Balance"
@@ -119,15 +124,15 @@ export async function runAgentCommand(
       case "set_office_commission":
       case "lock_grand":
       case "unlock_grand": {
-        const day = await loadDay(db, date);
+        const day = await loadDay(db, userId, date);
         const gb = day.grandBalance;
         if (op.op === "lock_grand" || op.op === "unlock_grand") {
           const locked = op.op === "lock_grand" ? 1 : 0;
           await db
             .insert(schema.grandBalance)
-            .values({ date, locked, updatedAt: new Date() })
+            .values({ userId, date, locked, updatedAt: new Date() })
             .onConflictDoUpdate({
-              target: schema.grandBalance.date,
+              target: [schema.grandBalance.userId, schema.grandBalance.date],
               set: { locked, updatedAt: new Date() },
             });
           say(
@@ -154,8 +159,8 @@ export async function runAgentCommand(
         };
         await db
           .insert(schema.grandBalance)
-          .values({ date, ...values, locked: gb.locked ? 1 : 0 })
-          .onConflictDoUpdate({ target: schema.grandBalance.date, set: values });
+          .values({ userId, date, ...values, locked: gb.locked ? 1 : 0 })
+          .onConflictDoUpdate({ target: [schema.grandBalance.userId, schema.grandBalance.date], set: values });
         const label =
           op.op === "set_input_grand"
             ? "Input Grand Balance"
@@ -174,9 +179,9 @@ export async function runAgentCommand(
         }
         await db
           .insert(schema.cashRegister)
-          .values({ date, inputPaisa: amt, updatedAt: new Date() })
+          .values({ userId, date, inputPaisa: amt, updatedAt: new Date() })
           .onConflictDoUpdate({
-            target: schema.cashRegister.date,
+            target: [schema.cashRegister.userId, schema.cashRegister.date],
             set: { inputPaisa: amt, updatedAt: new Date() },
           });
         say(
@@ -194,9 +199,12 @@ export async function runAgentCommand(
         const existing = await db
           .select()
           .from(schema.cashRegisterLines)
-          .where(eq(schema.cashRegisterLines.date, date))
+          .where(
+            and(eq(schema.cashRegisterLines.userId, userId), eq(schema.cashRegisterLines.date, date)),
+          )
           .orderBy(asc(schema.cashRegisterLines.sort));
         await db.insert(schema.cashRegisterLines).values({
+          userId,
           date,
           name,
           amountPaisa: amt,
@@ -213,7 +221,9 @@ export async function runAgentCommand(
         const existing = await db
           .select()
           .from(schema.cashRegisterLines)
-          .where(eq(schema.cashRegisterLines.date, date));
+          .where(
+            and(eq(schema.cashRegisterLines.userId, userId), eq(schema.cashRegisterLines.date, date)),
+          );
         const target = name
           ? existing.find((l) => l.name.toLowerCase().includes(name.toLowerCase()))
           : existing[existing.length - 1];
@@ -223,7 +233,9 @@ export async function runAgentCommand(
         }
         await db
           .delete(schema.cashRegisterLines)
-          .where(eq(schema.cashRegisterLines.id, target.id));
+          .where(
+            and(eq(schema.cashRegisterLines.id, target.id), eq(schema.cashRegisterLines.userId, userId)),
+          );
         say(
           `‘${target.name || "নাম ছাড়া"}’ লাইনটা মুছে ফেলা হয়েছে।`,
           `‘${target.name || "নাম ছাড়া"}’ লাইনটা মুছে ফেলা হয়েছে।`,
@@ -233,7 +245,9 @@ export async function runAgentCommand(
       case "clear_cash_lines": {
         await db
           .delete(schema.cashRegisterLines)
-          .where(eq(schema.cashRegisterLines.date, date));
+          .where(
+            and(eq(schema.cashRegisterLines.userId, userId), eq(schema.cashRegisterLines.date, date)),
+          );
         say("Cash Register-এর সব লাইন মুছে ফেলা হয়েছে।", "Cash Register-এর সব লাইন মুছে ফেলা হয়েছে।");
         break;
       }
@@ -244,15 +258,15 @@ export async function runAgentCommand(
           problems.push("নোটের ধরন বা সংখ্যা বোঝা যায়নি।");
           break;
         }
-        const day = await loadDay(db, date);
+        const day = await loadDay(db, userId, date);
         const current = day.cashRegister.notes.find((n) => n.denomination === denom)?.count ?? 0;
         const next = op.op === "set_note_count" ? op.count : current + op.count;
         const clamped = Math.max(0, Math.min(1_000_000, next));
         await db
           .insert(schema.noteCounts)
-          .values({ date, denomination: denom, count: clamped })
+          .values({ userId, date, denomination: denom, count: clamped })
           .onConflictDoUpdate({
-            target: [schema.noteCounts.date, schema.noteCounts.denomination],
+            target: [schema.noteCounts.userId, schema.noteCounts.date, schema.noteCounts.denomination],
             set: { count: clamped },
           });
         say(
@@ -262,7 +276,9 @@ export async function runAgentCommand(
         break;
       }
       case "clear_notes": {
-        await db.delete(schema.noteCounts).where(eq(schema.noteCounts.date, date));
+        await db
+          .delete(schema.noteCounts)
+          .where(and(eq(schema.noteCounts.userId, userId), eq(schema.noteCounts.date, date)));
         say("নোট গণনা মুছে ফেলা হয়েছে।", "নোট গণনা মুছে ফেলা হয়েছে।");
         break;
       }
@@ -274,7 +290,7 @@ export async function runAgentCommand(
     }
   }
 
-  const after = await loadDay(db, date);
+  const after = await loadDay(db, userId, date);
   const warnings = [...problems, ...mistakeChecks(after)];
 
   if (applied.length === 0 && parsed.unclear && problems.length === 0) {

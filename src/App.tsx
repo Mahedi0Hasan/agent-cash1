@@ -14,6 +14,7 @@ ChevronRight,
 Download,
 Eye,
 Lock,
+LogOut,
 Mic,
 Plus,
 Send,
@@ -24,7 +25,7 @@ Unlock,
 Volume2,
 VolumeX,
 } from "lucide-react";
-import { api, type DayData } from "./api";
+import { api, auth, type AuthUser, type DayData } from "./api";
 import {
 bengaliDate,
 formatTaka,
@@ -1363,6 +1364,201 @@ function PdfBar(props: { date: string; day: Day | undefined }) {
   );
 }
 
+
+/* ---------- auth screens (login / signup / forgot / reset) ----------
+   Shown over the same video background when there is no session. The
+   reset mode is entered from the ?reset=token email link. */
+
+type AuthMode = "login" | "signup" | "forgot" | "reset";
+
+function AuthScreen(props: {
+  initialMode: AuthMode;
+  resetToken: string | null;
+  notice: string;
+  onAuthed: (user: AuthUser) => void;
+}) {
+  const [mode, setMode] = useState<AuthMode>(props.initialMode);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState(props.notice);
+  const [busy, setBusy] = useState(false);
+
+  const switchMode = (m: AuthMode) => {
+    setMode(m);
+    setError("");
+    setNotice("");
+    setPassword("");
+    setConfirm("");
+  };
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setNotice("");
+    if ((mode === "signup" || mode === "reset") && password !== confirm) {
+      setError("দুইবারের পাসওয়ার্ড মিলেনি।");
+      return;
+    }
+    setBusy(true);
+    try {
+      if (mode === "login") {
+        const { user } = await auth.login(email.trim(), password);
+        props.onAuthed(user);
+      } else if (mode === "signup") {
+        const { user } = await auth.signup(email.trim(), password);
+        props.onAuthed(user);
+      } else if (mode === "forgot") {
+        const { message } = await auth.forgot(email.trim());
+        setNotice(message);
+      } else if (mode === "reset" && props.resetToken) {
+        const { message } = await auth.reset(props.resetToken, password);
+        // Strip the token from the URL so it is not reused or shared.
+        window.history.replaceState(null, "", window.location.pathname);
+        switchMode("login");
+        setNotice(message);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "কাজটা হয়নি — আবার চেষ্টা করো।");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const title =
+    mode === "login"
+      ? "লগইন করো"
+      : mode === "signup"
+        ? "অ্যাকাউন্ট খোলো"
+        : mode === "forgot"
+          ? "পাসওয়ার্ড ভুলে গেছো?"
+          : "নতুন পাসওয়ার্ড বসাও";
+  const submitLabel =
+    mode === "login"
+      ? "লগইন"
+      : mode === "signup"
+        ? "অ্যাকাউন্ট খোলো"
+        : mode === "forgot"
+          ? "Reset link পাঠাও"
+          : "পাসওয়ার্ড বদলাও";
+
+  const inputCls =
+    "w-full rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-base outline-none transition-colors focus:border-[var(--accent)]";
+
+  return (
+    <main
+      className="relative z-10 mx-auto flex min-h-full w-full max-w-md flex-col justify-center px-4 py-10"
+      style={{ paddingTop: "env(safe-area-inset-top)" }}
+    >
+      <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[0_2px_16px_rgb(0_0_0/0.06)]">
+        <h1 className="text-center text-2xl font-semibold">Agent Banking Hisab</h1>
+        <p className="mt-1 text-center text-sm text-[var(--dim)]">
+          {mode === "forgot"
+            ? "তোমার ইমেইলে পাসওয়ার্ড reset-এর লিংক পাঠানো হবে।"
+            : mode === "reset"
+              ? "নতুন পাসওয়ার্ড বসিয়ে আবার লগইন করো।"
+              : "তোমার হিসাব শুধু তোমার অ্যাকাউন্টেই থাকবে।"}
+        </p>
+        <h2 className="mt-5 text-lg font-medium">{title}</h2>
+
+        {notice ? (
+          <p className="mt-3 rounded-[10px] bg-[var(--accent-soft)] px-3 py-2 text-sm text-[var(--accent)]">
+            {notice}
+          </p>
+        ) : null}
+        {error ? (
+          <p className="mt-3 rounded-[10px] bg-[var(--danger-soft)] px-3 py-2 text-sm text-[var(--danger)]">
+            {error}
+          </p>
+        ) : null}
+
+        <form onSubmit={submit} className="mt-4 space-y-3">
+          {mode !== "reset" ? (
+            <div>
+              <label htmlFor="auth-email" className="mb-1 block text-sm text-[var(--dim)]">
+                ইমেইল
+              </label>
+              <input
+                id="auth-email"
+                type="email"
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className={inputCls}
+                placeholder="tomar@email.com"
+              />
+            </div>
+          ) : null}
+          {mode !== "forgot" ? (
+            <div>
+              <label htmlFor="auth-password" className="mb-1 block text-sm text-[var(--dim)]">
+                {mode === "reset" ? "নতুন পাসওয়ার্ড" : "পাসওয়ার্ড"}
+              </label>
+              <input
+                id="auth-password"
+                type="password"
+                autoComplete={mode === "login" ? "current-password" : "new-password"}
+                required
+                minLength={mode === "login" ? undefined : 8}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className={inputCls}
+                placeholder={mode === "login" ? "" : "কমপক্ষে ৮ অক্ষর"}
+              />
+            </div>
+          ) : null}
+          {mode === "signup" || mode === "reset" ? (
+            <div>
+              <label htmlFor="auth-confirm" className="mb-1 block text-sm text-[var(--dim)]">
+                পাসওয়ার্ড আবার লেখো
+              </label>
+              <input
+                id="auth-confirm"
+                type="password"
+                autoComplete="new-password"
+                required
+                minLength={8}
+                value={confirm}
+                onChange={(e) => setConfirm(e.target.value)}
+                className={inputCls}
+              />
+            </div>
+          ) : null}
+          <button type="submit" disabled={busy} className="btn-primary w-full py-2.5">
+            {busy ? "একটু অপেক্ষা করো…" : submitLabel}
+          </button>
+        </form>
+
+        <div className="mt-4 space-y-1 text-center text-sm">
+          {mode === "login" ? (
+            <>
+              <p>
+                অ্যাকাউন্ট নেই?{" "}
+                <button type="button" className="font-medium text-[var(--accent)]" onClick={() => switchMode("signup")}>
+                  অ্যাকাউন্ট খোলো
+                </button>
+              </p>
+              <p>
+                <button type="button" className="text-[var(--dim)]" onClick={() => switchMode("forgot")}>
+                  পাসওয়ার্ড ভুলে গেছো?
+                </button>
+              </p>
+            </>
+          ) : (
+            <p>
+              <button type="button" className="font-medium text-[var(--accent)]" onClick={() => switchMode("login")}>
+                লগইনে ফিরো
+              </button>
+            </p>
+          )}
+        </div>
+      </div>
+    </main>
+  );
+}
+
 /* ---------- app shell ---------- */
 
 export function App() {
@@ -1370,13 +1566,63 @@ export function App() {
   const [date, setDate] = useState(todayLocal());
   const [page, setPage] = useState<Page>("hisab");
   const [syncNonce, setSyncNonce] = useState(0);
+  const [resetToken] = useState<string | null>(() =>
+    new URLSearchParams(window.location.search).get("reset"),
+  );
+
+  const meQuery = useQuery({
+    queryKey: ["me"],
+    queryFn: () => auth.me(),
+    retry: false,
+  });
+  const user = meQuery.data?.user ?? null;
+
+  // A 401 from the hisab API (session expired / logged out elsewhere)
+  // drops straight back to the login screen.
+  useEffect(() => {
+    const onUnauthorized = () => {
+      queryClient.setQueryData(["me"], { user: null });
+      queryClient.removeQueries({ queryKey: ["day"] });
+    };
+    window.addEventListener("hisab:unauthorized", onUnauthorized);
+    return () => window.removeEventListener("hisab:unauthorized", onUnauthorized);
+  }, [queryClient]);
 
   const dayQuery = useQuery({
     queryKey: ["day", date],
     queryFn: () => api.getDay({ date }),
+    enabled: !!user,
   });
   const day = dayQuery.data;
   const isToday = date === todayLocal();
+
+  if (meQuery.isPending) {
+    return (
+      <div className="relative min-h-full text-[var(--text)]">
+        <VideoBackground />
+        <main className="relative z-10 mx-auto w-full max-w-2xl px-4 pb-10">
+          <p className="py-16 text-center text-[var(--dim)]">হিসাব লোড হচ্ছে…</p>
+        </main>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="relative min-h-full text-[var(--text)]">
+        <VideoBackground />
+        <AuthScreen
+          initialMode={resetToken ? "reset" : "login"}
+          resetToken={resetToken}
+          notice=""
+          onAuthed={(u) => {
+            queryClient.setQueryData(["me"], { user: u });
+            queryClient.invalidateQueries({ queryKey: ["day"] });
+          }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="relative min-h-full text-[var(--text)]">
@@ -1387,6 +1633,21 @@ export function App() {
       >
         {/* date picker — applies to every page */}
         <header className="pt-3">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <p className="min-w-0 truncate text-sm text-[var(--dim)]">{user.email}</p>
+            <button
+              type="button"
+              className="btn-quiet shrink-0 text-sm"
+              onClick={async () => {
+                await auth.logout().catch(() => {});
+                queryClient.setQueryData(["me"], { user: null });
+                queryClient.removeQueries({ queryKey: ["day"] });
+              }}
+            >
+              <LogOut size={15} strokeWidth={1.5} />
+              লগআউট
+            </button>
+          </div>
           <div className="flex items-center gap-2">
             <button
               type="button"

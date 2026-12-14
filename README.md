@@ -59,12 +59,53 @@ hobe na. (`drizzle/` folder e schema SQL reference hisebe rakha ache.)
 > ⚠️ Turso env var na dile app cholbe kintu data save thakbe na (Vercel er
 > temporary file e jabe). Deploy er agei env var duita bosiye nio.
 
+## Login / signup / forgot password (auth)
+
+App e ekhon email + password account ache. Login chara hisab dekha ba
+bodlano jabe na — API o session cookie chara 401 dey. Protek user er
+hisab alada; ekjon arekjon er data dekhte pare na.
+
+- **Signup:** prothom bar "অ্যাকাউন্ট খোলো" theke email + password (kompokkhe
+  8 okkhor) diye account khulo. Auth ashar age app e jodi hisab data thake,
+  prothom signup kora account tai sei purono data peye jabe.
+- **Login:** email + password. Session 30 din thake (HttpOnly cookie).
+- **Forgot password:** login page theke "পাসওয়ার্ড ভুলে গেছো?" → email dile
+  reset link email e jabe. Link ta 1 ghonta valid, ekbar i use kora jay.
+  Reset hole sob purono session bondho hoye jabe, notun password diye
+  login korte hobe.
+
+### Resend setup (reset email pathanor jonno)
+
+Reset email pathate Resend (free tier ache) lagbe:
+
+1. https://resend.com e free account khulo — **je email diye hisab app e
+   account khulba, sei email diyei Resend account khulo** (karon niche).
+2. Dashboard theke **API Keys → Create API Key** — key ta copy koro.
+3. Vercel project er Environment Variables e `RESEND_API_KEY` bosao.
+4. **Redeploy** koro. Ebar forgot password dile reset email jabe.
+
+> ⚠️ Domain verify na kora porjonto Resend er default sender
+> (`onboarding@resend.dev`) sudhu Resend account er malik er email ei
+> mail pathate pare. Tai hisab account er email ar Resend account er
+> email ek rakho, na hole nijer domain Resend e verify kore
+> `AUTH_EMAIL_FROM` e sei domain er address bosao, jemon
+> `Agent Banking Hisab <hisab@tomar-domain.com>`.
+>
+> `RESEND_API_KEY` na dile app cholbe, login/signup o cholbe — sudhu
+> forgot password er email jabe na (server log e warning uthbe).
+
+Password scrypt hash kore rakha hoy, session/reset token database e
+hash hisebe thake — asol password ba token kothao save hoy na.
+
 ## Environment variables
 
 | Name | Required | Kaj |
 | --- | --- | --- |
 | `TURSO_DATABASE_URL` | Vercel e ha | Turso/libSQL database URL (`libsql://...`) |
 | `TURSO_AUTH_TOKEN` | Vercel e ha | Turso auth token |
+| `RESEND_API_KEY` | Forgot password er jonno ha | Resend API key (reset email pathate) |
+| `AUTH_EMAIL_FROM` | Na | Reset email er sender. Default `Agent Banking Hisab <onboarding@resend.dev>` |
+| `APP_URL` | Na | Reset link er base URL. Na dile request er origin use hobe |
 | `ANTHROPIC_API_KEY` | Na (optional) | Voice agent er LLM parsing (Claude). Na dile built-in Bangla parser cholbe, free. |
 | `OPENAI_API_KEY` | Na (optional) | Voice agent er LLM parsing (OpenAI). Ekta key i jothesto. |
 | `ANTHROPIC_MODEL` | Na | Default `claude-3-5-haiku-latest` |
@@ -79,8 +120,8 @@ LLM key dile parsing aro smart hobe, kintu proti command e khoroch hobe.
 
 ```
 src/        React client (App.tsx, api.ts, money.ts, theme.css)
-api/        Vercel serverless routes (actions.ts = JSON API, pdf.ts = PDF download)
-server/     DB (db.ts, schema.ts), hisab logic, agent, parser, PDF generation
+api/        Vercel serverless routes (actions.ts = JSON API, auth.ts = login/signup/forgot, pdf.ts = PDF download)
+server/     DB (db.ts, schema.ts), auth.ts, hisab logic, agent, parser, PDF generation
 shared/     Types shared by client + server
 drizzle/    Schema SQL (reference; tables auto-create on first use)
 ```

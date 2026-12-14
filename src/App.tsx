@@ -29,8 +29,8 @@ Volume2,
 VolumeX,
 } from "lucide-react";
 import { api, auth, type AuthUser, type DayData } from "./api";
+import { formatDate, LangToggle, useLang, type I18nKey } from "./i18n";
 import {
-bengaliDate,
 formatTaka,
 normalizeDigits,
 paisaToInput,
@@ -44,18 +44,18 @@ type Day = DayData;
 type Page = "hisab" | "openingClosing" | "grandBalance" | "cashRegister";
 type TxType = "deposit" | "withdrawal" | "commission" | "expense";
 
-const TABS: { id: Page; label: string }[] = [
-  { id: "hisab", label: "হিসাব" },
-  { id: "openingClosing", label: "Opening – Closing" },
-  { id: "grandBalance", label: "Grand Balance" },
-  { id: "cashRegister", label: "Cash Register" },
+const TABS: { id: Page; labelKey: I18nKey }[] = [
+  { id: "hisab", labelKey: "pageHisab" },
+  { id: "openingClosing", labelKey: "pageOpeningClosing" },
+  { id: "grandBalance", labelKey: "pageGrandBalance" },
+  { id: "cashRegister", labelKey: "pageCashRegister" },
 ];
 
-const TX_LABELS: Record<TxType, string> = {
-  deposit: "জমা",
-  withdrawal: "উত্তোলন",
-  commission: "কমিশন",
-  expense: "খরচ",
+const TX_LABEL_KEYS: Record<TxType, I18nKey> = {
+  deposit: "txDeposit",
+  withdrawal: "txWithdrawal",
+  commission: "txCommission",
+  expense: "txExpense",
 };
 
 const DENOMINATIONS = [1000, 500, 200, 100, 50, 20, 10, 5, 2, 1];
@@ -232,6 +232,7 @@ function MoneyField(props: {
   disabled?: boolean;
   suffix?: ReactNode;
 }) {
+  const { t } = useLang();
   const parsed = parseTakaToPaisa(props.value);
   const id = useRef(`mf-${Math.random().toString(36).slice(2, 9)}`).current;
   return (
@@ -258,7 +259,7 @@ function MoneyField(props: {
         <p className="tnum mt-0.5 text-right text-xs text-[var(--dim)]">= {taka(parsed)}</p>
       ) : null}
       {Number.isNaN(parsed) ? (
-        <p className="mt-0.5 text-right text-xs text-[var(--danger)]">সংখ্যা ঠিক করে লেখো</p>
+        <p className="mt-0.5 text-right text-xs text-[var(--danger)]">{t("invalidNumber")}</p>
       ) : null}
     </div>
   );
@@ -299,6 +300,7 @@ function SaveButton(props: {
   saved: boolean;
   label?: string;
 }) {
+  const { t } = useLang();
   return (
     <button
       type="button"
@@ -307,7 +309,7 @@ function SaveButton(props: {
       className="btn-primary mt-3 w-full"
     >
       {props.saved && !props.pending ? <Check size={16} strokeWidth={1.5} /> : null}
-      {props.pending ? "সেভ হচ্ছে…" : props.saved ? "সেভ হয়েছে" : (props.label ?? "সেভ করো")}
+      {props.pending ? t("saving") : props.saved ? t("saved") : (props.label ?? t("save"))}
     </button>
   );
 }
@@ -330,6 +332,8 @@ function invalidAmount(...values: string[]): boolean {
 /* ---------- হিসাব page ---------- */
 
 function HisabPage(props: { date: string; day: Day }) {
+  const { t } = useLang();
+  const txLabel = (type: TxType) => t(TX_LABEL_KEYS[type]);
   const queryClient = useQueryClient();
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: ["day", props.date] });
@@ -354,7 +358,7 @@ function HisabPage(props: { date: string; day: Day }) {
       markSaved();
       invalidate();
     },
-    onError: (e) => setFormError(e instanceof Error ? e.message : "সেভ হয়নি — আবার চেষ্টা করো।"),
+    onError: (e) => setFormError(e instanceof Error ? e.message : t("saveFailed")),
   });
 
   const addTx = useMutation({
@@ -371,7 +375,7 @@ function HisabPage(props: { date: string; day: Day }) {
       setTxError("");
       invalidate();
     },
-    onError: (e) => setTxError(e instanceof Error ? e.message : "যোগ হয়নি — আবার চেষ্টা করো।"),
+    onError: (e) => setTxError(e instanceof Error ? e.message : t("addFailed")),
   });
 
   const deleteTx = useMutation({
@@ -395,7 +399,7 @@ function HisabPage(props: { date: string; day: Day }) {
   return (
     <div>
       <section className="border-b border-[var(--border)] pb-4">
-        <p className="text-sm text-[var(--dim)]">Closing Balance</p>
+        <p className="text-sm text-[var(--dim)]">{t("closingBalance")}</p>
         <p
           className={`tnum text-4xl font-semibold leading-tight ${
             closing < 0 ? "text-[var(--danger)]" : "text-[var(--accent)]"
@@ -406,22 +410,24 @@ function HisabPage(props: { date: string; day: Day }) {
         {countedDiff != null ? (
           <p className={`mt-1 text-sm font-medium ${countedDiff === 0 ? "text-[var(--accent)]" : "text-[var(--danger)]"}`}>
             {countedDiff === 0
-              ? "গোনা নগদ মিলেছে"
-              : `গোনা নগদ ${countedDiff > 0 ? "বেশি" : "কম"} ${taka(Math.abs(countedDiff))}`}
+              ? t("countedMatched")
+              : t(countedDiff > 0 ? "countedMore" : "countedLess", {
+                  amount: taka(Math.abs(countedDiff)),
+                })}
           </p>
         ) : null}
       </section>
 
       <section className="border-b border-[var(--border)] py-2">
-        <MoneyField label="Opening Balance" value={opening} onChange={setOpening} />
-        <MoneyField label="গোনা নগদ (হাতে গুনে)" value={counted} onChange={setCounted} />
+        <MoneyField label={t("openingBalance")} value={opening} onChange={setOpening} />
+        <MoneyField label={t("countedCash")} value={counted} onChange={setCounted} />
         {formError ? <p className="py-1 text-sm text-[var(--danger)]">{formError}</p> : null}
         <SaveButton
           pending={save.isPending}
           saved={saved}
           onClick={() => {
             if (invalidAmount(opening, counted)) {
-              setFormError("সংখ্যা ঠিক করে লেখো।");
+              setFormError(t("invalidNumberPeriod"));
               return;
             }
             setFormError("");
@@ -431,9 +437,9 @@ function HisabPage(props: { date: string; day: Day }) {
       </section>
 
       <section className="border-b border-[var(--border)] py-4">
-        <h2 className="mb-2 text-lg font-medium">লেনদেন যোগ করো</h2>
-        <div className="grid grid-cols-4 gap-1 rounded-[var(--radius)] bg-[var(--surface-alt)] p-1" role="tablist" aria-label="লেনদেনের ধরন">
-          {(Object.keys(TX_LABELS) as TxType[]).map((t) => (
+        <h2 className="mb-2 text-lg font-medium">{t("addTransaction")}</h2>
+        <div className="grid grid-cols-4 gap-1 rounded-[var(--radius)] bg-[var(--surface-alt)] p-1" role="tablist" aria-label={t("txTypeLabel")}>
+          {(Object.keys(TX_LABEL_KEYS) as TxType[]).map((t) => (
             <button
               key={t}
               type="button"
@@ -446,21 +452,21 @@ function HisabPage(props: { date: string; day: Day }) {
                   : "text-[var(--dim)]"
               }`}
             >
-              {TX_LABELS[t]}
+              {txLabel(t)}
             </button>
           ))}
         </div>
-        <MoneyField label={`${TX_LABELS[txType]}র পরিমাণ`} value={txAmount} onChange={setTxAmount} />
+        <MoneyField label={t("txAmount", { label: txLabel(txType) })} value={txAmount} onChange={setTxAmount} />
         <label className="mb-1 block text-sm text-[var(--dim)]" htmlFor="tx-note">
-          নোট (ঐচ্ছিক)
+          {t("noteOptional")}
         </label>
         <input
           maxLength={200}
           id="tx-note"
-          aria-label="লেনদেনের নোট"
+          aria-label={t("txNoteLabel")}
           value={txNote}
           onChange={(e) => setTxNote(e.target.value)}
-          placeholder="কার কাছ থেকে / কেন"
+          placeholder={t("notePlaceholder")}
           className="w-full border-b border-[var(--border)] bg-transparent py-1 text-base outline-none focus:border-[var(--accent)]"
         />
         {txError ? <p className="py-1 text-sm text-[var(--danger)]">{txError}</p> : null}
@@ -470,7 +476,7 @@ function HisabPage(props: { date: string; day: Day }) {
           onClick={() => {
             const amt = parseTakaToPaisa(txAmount);
             if (amt == null || Number.isNaN(amt) || amt <= 0) {
-              setTxError("পরিমাণটা ঠিক করে লেখো।");
+              setTxError(t("amountFix"));
               return;
             }
             setTxError("");
@@ -478,41 +484,39 @@ function HisabPage(props: { date: string; day: Day }) {
           }}
           className="btn-secondary mt-3 w-full"
         >
-          <Plus size={16} strokeWidth={1.5} /> {TX_LABELS[txType]} যোগ করো
+          <Plus size={16} strokeWidth={1.5} /> {t("addTx", { label: txLabel(txType) })}
         </button>
       </section>
 
       <section className="py-4">
-        <h2 className="mb-1 text-lg font-medium">আজকের লেনদেন</h2>
+        <h2 className="mb-1 text-lg font-medium">{t("todayTx")}</h2>
         {led.transactions.length === 0 ? (
-          <p className="py-3 text-[var(--dim)]">
-            আজ এখনো কোনো লেনদেন নেই। উপরে থেকে যোগ করো, বা ভয়েসে বলো — “জমা দশ হাজার”।
-          </p>
+          <p className="py-3 text-[var(--dim)]">{t("noTx")}</p>
         ) : (
           <ul>
-            {led.transactions.map((t) => {
+            {led.transactions.map((tx) => {
               const signed =
-                t.type === "deposit" || t.type === "commission" ? t.amountPaisa : -t.amountPaisa;
+                tx.type === "deposit" || tx.type === "commission" ? tx.amountPaisa : -tx.amountPaisa;
               running += signed;
               return (
                 <li
-                  key={t.id}
+                  key={tx.id}
                   className="flex items-center gap-2 border-b border-[var(--border)] py-2 last:border-0"
                 >
                   <div className="min-w-0 flex-1">
                     <p className="font-medium">
-                      {TX_LABELS[t.type]}
-                      {t.note ? <span className="text-[var(--dim)]"> — {t.note}</span> : null}
+                      {txLabel(tx.type)}
+                      {tx.note ? <span className="text-[var(--dim)]"> — {tx.note}</span> : null}
                     </p>
-                    <p className="tnum text-xs text-[var(--dim)]">ব্যালান্স {taka(running)}</p>
+                    <p className="tnum text-xs text-[var(--dim)]">{t("balanceAfter", { amount: taka(running) })}</p>
                   </div>
                   <span className="tnum font-medium">
                     {signed >= 0 ? "+" : "−"} {formatTaka(Math.abs(signed))}
                   </span>
                   <button
                     type="button"
-                    aria-label={`${TX_LABELS[t.type]} ${taka(t.amountPaisa)} মুছে ফেলো`}
-                    onClick={() => deleteTx.mutate(t.id)}
+                    aria-label={t("deleteTx", { label: txLabel(tx.type), amount: taka(tx.amountPaisa) })}
+                    onClick={() => deleteTx.mutate(tx.id)}
                     className="icon-btn h-9 w-9 hover:text-[var(--danger)]"
                   >
                     <Trash2 size={16} strokeWidth={1.5} />
@@ -523,12 +527,12 @@ function HisabPage(props: { date: string; day: Day }) {
           </ul>
         )}
         <div className="mt-3 border-t border-[var(--border)] pt-2">
-          <Row label="মোট জমা" paisa={led.totalDepositPaisa} />
-          <Row label="মোট উত্তোলন" paisa={led.totalWithdrawalPaisa} />
-          <Row label="মোট কমিশন" paisa={led.totalCommissionPaisa} />
-          <Row label="মোট খরচ" paisa={led.totalExpensePaisa} />
+          <Row label={t("totalDeposit")} paisa={led.totalDepositPaisa} />
+          <Row label={t("totalWithdrawal")} paisa={led.totalWithdrawalPaisa} />
+          <Row label={t("totalCommission")} paisa={led.totalCommissionPaisa} />
+          <Row label={t("totalExpense")} paisa={led.totalExpensePaisa} />
           <Row
-            label="Closing Balance"
+            label={t("closingBalance")}
             paisa={closing}
             bold
             total
@@ -543,6 +547,7 @@ function HisabPage(props: { date: string; day: Day }) {
 /* ---------- Opening – Closing page ---------- */
 
 function OpeningClosingPage(props: { date: string; day: Day }) {
+  const { t } = useLang();
   const queryClient = useQueryClient();
   const oc = props.day.openingClosing;
   const [opening, setOpening] = useState(paisaToInput(oc.openingPaisa));
@@ -563,30 +568,28 @@ function OpeningClosingPage(props: { date: string; day: Day }) {
       markSaved();
       queryClient.invalidateQueries({ queryKey: ["day", props.date] });
     },
-    onError: (e) => setError(e instanceof Error ? e.message : "সেভ হয়নি — আবার চেষ্টা করো।"),
+    onError: (e) => setError(e instanceof Error ? e.message : t("saveFailed")),
   });
 
   const o = parseTakaToPaisa(opening);
   const g = parseTakaToPaisa(give);
-  const t = parseTakaToPaisa(took);
+  const tookPaisa = parseTakaToPaisa(took);
   const closing =
-    o != null && g != null && t != null && !invalidAmount(opening, give, took)
-      ? o + g - t
+    o != null && g != null && tookPaisa != null && !invalidAmount(opening, give, took)
+      ? o + g - tookPaisa
       : null;
 
   return (
     <div>
-      <h2 className="text-lg font-medium">Opening – Closing Balance</h2>
-      <p className="text-sm text-[var(--dim)]">
-        Closing Balance = Opening Balance + Agent give cash − Agent took cash
-      </p>
+      <h2 className="text-lg font-medium">{t("ocTitle")}</h2>
+      <p className="text-sm text-[var(--dim)]">{t("ocFormula")}</p>
       <div className="mt-2">
-        <MoneyField label="Opening Balance" value={opening} onChange={setOpening} />
-        <MoneyField label="Agent give cash (+)" value={give} onChange={setGive} />
-        <MoneyField label="Agent took cash (−)" value={took} onChange={setTook} />
+        <MoneyField label={t("openingBalance")} value={opening} onChange={setOpening} />
+        <MoneyField label={t("agentGive")} value={give} onChange={setGive} />
+        <MoneyField label={t("agentTook")} value={took} onChange={setTook} />
       </div>
       <div className="mt-2 border-t border-[var(--border)] pt-3">
-        <p className="text-sm text-[var(--dim)]">Closing Balance</p>
+        <p className="text-sm text-[var(--dim)]">{t("closingBalance")}</p>
         <p
           className={`tnum text-4xl font-semibold leading-tight ${
             closing != null && closing < 0 ? "text-[var(--danger)]" : "text-[var(--accent)]"
@@ -595,12 +598,10 @@ function OpeningClosingPage(props: { date: string; day: Day }) {
           {closing == null ? "—" : taka(closing)}
         </p>
         {closing == null ? (
-          <p className="mt-1 text-sm text-[var(--dim)]">তিনটা ঘরই পূরণ করলে Closing নিজে নিজে হিসাব হবে।</p>
+          <p className="mt-1 text-sm text-[var(--dim)]">{t("ocHint")}</p>
         ) : null}
         {closing != null && closing < 0 ? (
-          <p className="mt-1 text-sm font-medium text-[var(--danger)]">
-            Closing ঋণাত্মক — Agent took cash বেশি হয়ে গেছে।
-          </p>
+          <p className="mt-1 text-sm font-medium text-[var(--danger)]">{t("ocNegative")}</p>
         ) : null}
       </div>
       {error ? <p className="py-1 text-sm text-[var(--danger)]">{error}</p> : null}
@@ -609,7 +610,7 @@ function OpeningClosingPage(props: { date: string; day: Day }) {
         saved={saved}
         onClick={() => {
           if (invalidAmount(opening, give, took)) {
-            setError("সংখ্যা ঠিক করে লেখো।");
+            setError(t("invalidNumberPeriod"));
             return;
           }
           setError("");
@@ -627,6 +628,7 @@ function GrandBalancePage(props: {
   day: Day;
   onNext: () => void;
 }) {
+  const { t } = useLang();
   const queryClient = useQueryClient();
   const gb = props.day.grandBalance;
   const [inputGrand, setInputGrand] = useState(paisaToInput(gb.inputGrandPaisa));
@@ -653,7 +655,7 @@ function GrandBalancePage(props: {
       markSaved();
       invalidate();
     },
-    onError: (e) => setError(e instanceof Error ? e.message : "সেভ হয়নি — আবার চেষ্টা করো।"),
+    onError: (e) => setError(e instanceof Error ? e.message : t("saveFailed")),
   });
 
   const toggleLock = useMutation({
@@ -666,7 +668,7 @@ function GrandBalancePage(props: {
       setLocked(!locked);
       invalidate();
     },
-    onError: (e) => setError(e instanceof Error ? e.message : "লক বদলানো যায়নি — আবার চেষ্টা করো।"),
+    onError: (e) => setError(e instanceof Error ? e.message : t("lockFailed")),
   });
 
   const next = useMutation({
@@ -675,7 +677,7 @@ function GrandBalancePage(props: {
       invalidate();
       props.onNext();
     },
-    onError: (e) => setError(e instanceof Error ? e.message : "সেভ হয়নি — আবার চেষ্টা করো।"),
+    onError: (e) => setError(e instanceof Error ? e.message : t("saveFailed")),
   });
 
   const valid = !invalidAmount(inputGrand, mother, cashReg, commission);
@@ -689,7 +691,7 @@ function GrandBalancePage(props: {
 
   const guard = (fn: () => void) => () => {
     if (!valid) {
-      setError("সংখ্যা ঠিক করে লেখো।");
+      setError(t("invalidNumberPeriod"));
       return;
     }
     setError("");
@@ -698,9 +700,9 @@ function GrandBalancePage(props: {
 
   return (
     <div>
-      <h2 className="text-lg font-medium">Grand Balance মেলানো</h2>
+      <h2 className="text-lg font-medium">{t("gbTitle")}</h2>
       <MoneyField
-        label="Input Grand Balance"
+        label={t("inputGrand")}
         value={inputGrand}
         onChange={setInputGrand}
         disabled={locked}
@@ -709,7 +711,7 @@ function GrandBalancePage(props: {
             type="button"
             onClick={guard(() => toggleLock.mutate())}
             disabled={toggleLock.isPending}
-            aria-label={locked ? "Input Grand Balance আনলক করো" : "Input Grand Balance লক করো"}
+            aria-label={locked ? t("unlockGrand") : t("lockGrand")}
             className={`ml-auto flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-medium transition-colors ${
               locked
                 ? "bg-[var(--accent-soft)] text-[var(--accent)]"
@@ -717,29 +719,29 @@ function GrandBalancePage(props: {
             }`}
           >
             {locked ? <Lock size={16} strokeWidth={1.5} /> : <Unlock size={16} strokeWidth={1.5} />}
-            {locked ? "লক করা — আনলক করো" : "লক করো"}
+            {locked ? t("lockedBtn") : t("lockBtn")}
           </button>
         }
       />
-      <MoneyField label="Mother Balance" value={mother} onChange={setMother} />
-      <MoneyField label="Cash Register (+)" value={cashReg} onChange={setCashReg} />
+      <MoneyField label={t("motherBalance")} value={mother} onChange={setMother} />
+      <MoneyField label={t("cashRegisterPlus")} value={cashReg} onChange={setCashReg} />
       <div className="border-t border-[var(--border)]">
-        <Row label="Balance" paisa={balance} bold />
+        <Row label={t("balance")} paisa={balance} bold />
       </div>
-      <MoneyField label="Office commission (−)" value={commission} onChange={setCommission} />
+      <MoneyField label={t("officeCommission")} value={commission} onChange={setCommission} />
       <div className="border-t border-[var(--border)]">
-        <Row label="Total Balance" paisa={totalBalance} bold />
+        <Row label={t("totalBalance")} paisa={totalBalance} bold />
         <Row
-          label="Difference Grand Balance"
+          label={t("diffGrand")}
           paisa={difference}
           bold
           total
           tone={difference == null ? undefined : difference === 0 ? "accent" : "danger"}
-          suffix={difference === 0 ? " — মিলেছে" : ""}
+          suffix={difference === 0 ? t("matchedSuffix") : ""}
         />
         {difference != null && difference !== 0 ? (
           <p className="pb-1 text-sm font-medium text-[var(--danger)]">
-            মিলেনি — পার্থক্য {taka(difference)}।
+            {t("diffMismatch", { amount: taka(difference) })}
           </p>
         ) : null}
       </div>
@@ -751,12 +753,10 @@ function GrandBalancePage(props: {
         onClick={guard(() => next.mutate())}
         className="btn-secondary mt-2 w-full"
       >
-        {next.isPending ? "সেভ হচ্ছে…" : "Next — Cash Register-এ যাও"}
+        {next.isPending ? t("saving") : t("nextToCashRegister")}
         <ArrowRight size={16} strokeWidth={1.5} />
       </button>
-      <p className="mt-2 text-sm text-[var(--dim)]">
-        Next চাপলে Cash Register-এর টাকাটা পরের পেজের Input Cash Register-এ বসে যাবে।
-      </p>
+      <p className="mt-2 text-sm text-[var(--dim)]">{t("nextHint")}</p>
     </div>
   );
 }
@@ -769,6 +769,7 @@ interface LineDraft {
 }
 
 function CashRegisterPage(props: { date: string; day: Day }) {
+  const { t } = useLang();
   const queryClient = useQueryClient();
   const cr = props.day.cashRegister;
   const [input, setInput] = useState(paisaToInput(cr.inputPaisa));
@@ -820,7 +821,7 @@ function CashRegisterPage(props: { date: string; day: Day }) {
       markSaved();
       queryClient.invalidateQueries({ queryKey: ["day", props.date] });
     },
-    onError: (e) => setError(e instanceof Error ? e.message : "সেভ হয়নি — আবার চেষ্টা করো।"),
+    onError: (e) => setError(e instanceof Error ? e.message : t("saveFailed")),
   });
 
   const inputPaisa = parseTakaToPaisa(input);
@@ -837,7 +838,7 @@ function CashRegisterPage(props: { date: string; day: Day }) {
 
   const doSave = () => {
     if (invalidAmount(input, ...lines.map((l) => l.amount))) {
-      setError("সংখ্যা ঠিক করে লেখো।");
+      setError(t("invalidNumberPeriod"));
       return;
     }
     setError("");
@@ -846,35 +847,35 @@ function CashRegisterPage(props: { date: string; day: Day }) {
 
   return (
     <div>
-      <h2 className="text-lg font-medium">Cash Register</h2>
-      <MoneyField label="Input Cash Register" value={input} onChange={setInput} />
+      <h2 className="text-lg font-medium">{t("crTitle")}</h2>
+      <MoneyField label={t("inputCashRegister")} value={input} onChange={setInput} />
 
       <div className="mt-1">
         {lines.map((line, i) => (
           <div key={i} className="flex items-end gap-2 border-b border-[var(--border)] py-2">
             <div className="min-w-0 flex-1">
               <label className="mb-1 block text-xs text-[var(--dim)]" htmlFor={`line-name-${i}`}>
-                নাম
+                {t("lineName")}
               </label>
               <input
                 id={`line-name-${i}`}
-                aria-label={`লাইন ${i + 1}-এর নাম`}
+                aria-label={t("lineNameLabel", { n: i + 1 })}
                 value={line.name}
                 onChange={(e) =>
                   setLines(lines.map((l, j) => (j === i ? { ...l, name: e.target.value } : l)))
                 }
-                placeholder="নাম"
+                placeholder={t("lineName")}
                 className="w-full border-b border-[var(--border)] bg-transparent py-1 text-base outline-none focus:border-[var(--accent)]"
               />
             </div>
             <span className="pb-2 text-[var(--dim)]">=</span>
             <div className="w-32 shrink-0">
               <label className="mb-1 block text-xs text-[var(--dim)]" htmlFor={`line-amt-${i}`}>
-                টাকা (−)
+                {t("amountMinus")}
               </label>
               <input
                 id={`line-amt-${i}`}
-                aria-label={`${line.name || `লাইন ${i + 1}`}-এর টাকা`}
+                aria-label={t("lineAmountLabel", { name: line.name || t("lineFallback", { n: i + 1 }) })}
                 inputMode="decimal"
                 autoComplete="off"
                 value={line.amount}
@@ -887,7 +888,7 @@ function CashRegisterPage(props: { date: string; day: Day }) {
             </div>
             <button
               type="button"
-              aria-label={`${line.name || `লাইন ${i + 1}`} মুছে ফেলো`}
+              aria-label={t("deleteLine", { name: line.name || t("lineFallback", { n: i + 1 }) })}
               onClick={() => setLines(lines.filter((_, j) => j !== i))}
               className="icon-btn h-9 w-9 shrink-0 hover:text-[var(--danger)]"
             >
@@ -900,12 +901,12 @@ function CashRegisterPage(props: { date: string; day: Day }) {
           onClick={() => setLines([...lines, { name: "", amount: "" }])}
           className="mt-3 flex items-center gap-1.5 rounded-[10px] border border-dashed border-[var(--border)] px-4 py-2 font-medium text-[var(--dim)] transition-colors hover:text-[var(--text)]"
         >
-          <Plus size={16} strokeWidth={1.5} /> ADD
+          <Plus size={16} strokeWidth={1.5} /> {t("addLine")}
         </button>
       </div>
 
       <div className="mt-4 border-t border-[var(--border)] pt-3">
-        <p className="text-sm text-[var(--dim)]">CASH</p>
+        <p className="text-sm text-[var(--dim)]">{t("cash")}</p>
         <p
           className={`tnum text-4xl font-semibold leading-tight ${
             cash != null && cash < 0 ? "text-[var(--danger)]" : "text-[var(--accent)]"
@@ -914,16 +915,14 @@ function CashRegisterPage(props: { date: string; day: Day }) {
           {cash == null ? "—" : taka(cash)}
         </p>
         {cash != null && cash < 0 ? (
-          <p className="mt-1 text-sm font-medium text-[var(--danger)]">
-            CASH ঋণাত্মক — লাইনগুলোর যোগ Input-এর চেয়ে বেশি।
-          </p>
+          <p className="mt-1 text-sm font-medium text-[var(--danger)]">{t("cashNegative")}</p>
         ) : null}
       </div>
 
       {/* নোট গণনা — the only collapsible section */}
       <section className="mt-6 border-t border-[var(--border)] pt-3">
         <div className="flex items-center justify-between gap-3">
-          <h3 className="text-lg font-medium">নোট গণনা</h3>
+          <h3 className="text-lg font-medium">{t("noteCounting")}</h3>
           <span className="tnum font-medium">{taka(notesTotal)}</span>
           <button
             type="button"
@@ -931,7 +930,7 @@ function CashRegisterPage(props: { date: string; day: Day }) {
             aria-expanded={!notesCollapsed}
             className="btn-quiet text-sm"
           >
-            {notesCollapsed ? "খুলো" : "ছোট করো"}
+            {notesCollapsed ? t("expand") : t("collapse")}
           </button>
         </div>
         <div className={notesCollapsed ? "hidden" : ""}>
@@ -946,7 +945,7 @@ function CashRegisterPage(props: { date: string; day: Day }) {
                   <span className="tnum w-24 shrink-0 font-medium">৳{formatTaka(d * 100)}</span>
                   <span className="text-[var(--dim)]">×</span>
                   <input
-                    aria-label={`${d} টাকার নোট কয়টা`}
+                    aria-label={t("noteCountLabel", { d })}
                     inputMode="numeric"
                     autoComplete="off"
                     value={counts[d] ?? ""}
@@ -954,7 +953,7 @@ function CashRegisterPage(props: { date: string; day: Day }) {
                     placeholder="0"
                     className="tnum w-20 border-b border-[var(--border)] bg-transparent py-1 text-center text-lg font-medium outline-none focus:border-[var(--accent)]"
                   />
-                  <span className="text-sm text-[var(--dim)]">টি</span>
+                  <span className="text-sm text-[var(--dim)]">{t("pieces")}</span>
                   <span className="tnum ml-auto font-medium">
                     {c > 0 ? taka(d * c * 100) : "—"}
                   </span>
@@ -962,7 +961,7 @@ function CashRegisterPage(props: { date: string; day: Day }) {
               );
             })}
           </div>
-          <Row label="মোট নোটের টাকা" paisa={notesTotal} bold total />
+          <Row label={t("totalNotes")} paisa={notesTotal} bold total />
           {notesDiff != null ? (
             <p
               className={`pb-1 text-sm font-medium ${
@@ -970,8 +969,10 @@ function CashRegisterPage(props: { date: string; day: Day }) {
               }`}
             >
               {notesDiff === 0
-                ? "নোট গণনা CASH-এর সাথে মিলেছে"
-                : `CASH-এর চেয়ে ${notesDiff > 0 ? "বেশি" : "কম"} ${taka(Math.abs(notesDiff))}`}
+                ? t("notesMatched")
+                : t(notesDiff > 0 ? "notesMore" : "notesLess", {
+                    amount: taka(Math.abs(notesDiff)),
+                  })}
             </p>
           ) : null}
         </div>
@@ -1032,14 +1033,15 @@ function speakBengali(text: string) {
   }
 }
 
-const PAGE_HINTS: Record<Page, string> = {
-  hisab: "বলো বা লেখো: “জমা দশ হাজার”, “উত্তোলন পাঁচ হাজার”",
-  openingClosing: "বলো বা লেখো: “Agent give cash পঞ্চাশ হাজার”",
-  grandBalance: "বলো বা লেখো: “Mother Balance এক লাখ”, “লক করো”",
-  cashRegister: "বলো বা লেখো: “এক হাজার টাকার নোট ত্রিশটা”",
+const PAGE_HINT_KEYS: Record<Page, I18nKey> = {
+  hisab: "hintHisab",
+  openingClosing: "hintOpeningClosing",
+  grandBalance: "hintGrandBalance",
+  cashRegister: "hintCashRegister",
 };
 
 function AgentPanel(props: { date: string; page: Page; onApplied: () => void }) {
+  const { t } = useLang();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [listening, setListening] = useState(false);
@@ -1066,7 +1068,7 @@ function AgentPanel(props: { date: string; page: Page; onApplied: () => void }) 
     onError: () => {
       setMessages((m) => [
         ...m,
-        { role: "agent", text: "দুঃখিত, এখন কাজটা হলো না। আবার চেষ্টা করো।" },
+        { role: "agent", text: t("agentError") },
       ]);
     },
   });
@@ -1118,22 +1120,22 @@ function AgentPanel(props: { date: string; page: Page; onApplied: () => void }) 
 
   return (
     <section
-      aria-label="ভয়েস এজেন্ট"
+      aria-label={t("agentTitle")}
       className="mb-4 rounded-[var(--radius)] bg-[var(--surface-alt)] p-4"
     >
       <div className="mb-2 flex items-center justify-between">
-        <h2 className="font-medium">ভয়েস এজেন্ট</h2>
+        <h2 className="font-medium">{t("agentTitle")}</h2>
         <button
           type="button"
           onClick={() => {
             setMuted(!muted);
             if (!muted) window.speechSynthesis?.cancel();
           }}
-          aria-label={muted ? "ভয়েস চালু করো" : "ভয়েস বন্ধ করো"}
+          aria-label={muted ? t("voiceOn") : t("voiceOff")}
           className="btn-quiet bg-[var(--surface)] text-xs"
         >
           {muted ? <VolumeX size={16} strokeWidth={1.5} /> : <Volume2 size={16} strokeWidth={1.5} />}
-          {muted ? "শব্দ বন্ধ" : "শব্দ চালু"}
+          {muted ? t("soundOff") : t("soundOn")}
         </button>
       </div>
 
@@ -1163,11 +1165,11 @@ function AgentPanel(props: { date: string; page: Page; onApplied: () => void }) 
             </div>
           ))}
           {send.isPending ? (
-            <p className="text-sm text-[var(--dim)]">হিসাব করছি…</p>
+            <p className="text-sm text-[var(--dim)]">{t("thinking")}</p>
           ) : null}
         </div>
       ) : (
-        <p className="mb-2 text-sm text-[var(--dim)]">{PAGE_HINTS[props.page]}</p>
+        <p className="mb-2 text-sm text-[var(--dim)]">{t(PAGE_HINT_KEYS[props.page])}</p>
       )}
 
       <div className="flex items-center gap-2">
@@ -1175,7 +1177,7 @@ function AgentPanel(props: { date: string; page: Page; onApplied: () => void }) 
           <button
             type="button"
             onClick={toggleListen}
-            aria-label={listening ? "শোনা বন্ধ করো" : "ভয়েসে বলো"}
+            aria-label={listening ? t("stopListening") : t("speakByVoice")}
             aria-pressed={listening}
             className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] transition-colors ${
               listening
@@ -1188,29 +1190,27 @@ function AgentPanel(props: { date: string; page: Page; onApplied: () => void }) 
         ) : null}
         <input
           maxLength={1000}
-          aria-label="এজেন্টকে লিখে বলো"
+          aria-label={t("agentInputLabel")}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter") submit(draft);
           }}
-          placeholder={listening ? "শুনছি… বলো" : PAGE_HINTS[props.page]}
+          placeholder={listening ? t("listening") : t(PAGE_HINT_KEYS[props.page])}
           className="min-w-0 flex-1 rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-base outline-none transition-colors focus:border-[var(--accent)]"
         />
         <button
           type="button"
           onClick={() => submit(draft)}
           disabled={send.isPending || draft.trim() === ""}
-          aria-label="পাঠাও"
+          aria-label={t("send")}
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] bg-[var(--ink)] text-[var(--on-ink)] transition-opacity disabled:opacity-50"
         >
           <Send size={16} strokeWidth={1.5} />
         </button>
       </div>
       {!voiceSupported ? (
-        <p className="mt-2 text-xs text-[var(--dim)]">
-          এই ব্রাউজারে ভয়েস শোনা যায় না — লিখে পাঠাও, উত্তর লেখায় আসবে।
-        </p>
+        <p className="mt-2 text-xs text-[var(--dim)]">{t("voiceUnsupported")}</p>
       ) : null}
     </section>
   );
@@ -1218,31 +1218,36 @@ function AgentPanel(props: { date: string; page: Page; onApplied: () => void }) 
 
 /* ---------- PDF bar ---------- */
 
-function dayAsText(day: Day): string {
+function dayAsText(
+  day: Day,
+  t: ReturnType<typeof useLang>["t"],
+  lang: ReturnType<typeof useLang>["lang"],
+): string {
   const lines: string[] = [
-    `Agent Cash — ${bengaliDate(day.date)} (${day.date})`,
-    `Opening Balance: ${taka(day.ledger.openingPaisa)}`,
-    `মোট জমা: ${taka(day.ledger.totalDepositPaisa)} | মোট উত্তোলন: ${taka(day.ledger.totalWithdrawalPaisa)} | মোট কমিশন: ${taka(day.ledger.totalCommissionPaisa)} | মোট খরচ: ${taka(day.ledger.totalExpensePaisa)}`,
-    `Closing Balance: ${taka(day.ledger.closingPaisa)}`,
+    `Agent Cash — ${formatDate(lang, day.date)} (${day.date})`,
+    `${t("openingBalance")}: ${taka(day.ledger.openingPaisa)}`,
+    `${t("totalDeposit")}: ${taka(day.ledger.totalDepositPaisa)} | ${t("totalWithdrawal")}: ${taka(day.ledger.totalWithdrawalPaisa)} | ${t("totalCommission")}: ${taka(day.ledger.totalCommissionPaisa)} | ${t("totalExpense")}: ${taka(day.ledger.totalExpensePaisa)}`,
+    `${t("closingBalance")}: ${taka(day.ledger.closingPaisa)}`,
   ];
   if (day.openingClosing.closingPaisa != null) {
     lines.push(`Opening – Closing: ${taka(day.openingClosing.closingPaisa)}`);
   }
   if (day.grandBalance.differencePaisa != null) {
     lines.push(
-      `Difference Grand Balance: ${taka(day.grandBalance.differencePaisa)}${day.grandBalance.differencePaisa === 0 ? " (মিলেছে)" : ""}`,
+      `${t("diffGrand")}: ${taka(day.grandBalance.differencePaisa)}${day.grandBalance.differencePaisa === 0 ? ` ${t("matchedParen")}` : ""}`,
     );
   }
   if (day.cashRegister.cashPaisa != null) {
     lines.push(`Cash Register CASH: ${taka(day.cashRegister.cashPaisa)}`);
   }
   if (day.cashRegister.hasNotes) {
-    lines.push(`নোট মোট: ${taka(day.cashRegister.notesTotalPaisa)}`);
+    lines.push(`${t("notesTotalShare")}: ${taka(day.cashRegister.notesTotalPaisa)}`);
   }
   return lines.join("\n");
 }
 
 function PdfBar(props: { date: string; day: Day | undefined }) {
+  const { lang, t } = useLang();
   const [pdf, setPdf] = useState<{ url: string; fileName: string; file: File } | null>(null);
   const [showPreview, setShowPreview] = useState(false);
   const [message, setMessage] = useState("");
@@ -1264,9 +1269,9 @@ function PdfBar(props: { date: string; day: Day | undefined }) {
         if (prev) URL.revokeObjectURL(prev.url);
         return { url: URL.createObjectURL(res.file), fileName: res.fileName, file: res.file };
       });
-      setMessage("PDF তৈরি — নিচের লিংকে চাপ দিয়ে খুলো/সেভ করো, বা এখানেই দেখো।");
+      setMessage(t("pdfReady"));
     },
-    onError: () => setMessage("PDF তৈরি হয়নি — আবার চেষ্টা করো।"),
+    onError: () => setMessage(t("pdfFailed")),
   });
 
   const share = async () => {
@@ -1276,44 +1281,51 @@ function PdfBar(props: { date: string; day: Day | undefined }) {
     if (pdf && nav.canShare?.({ files: [pdf.file] })) {
       try {
         await nav.share({ files: [pdf.file], title: pdf.fileName });
-        setMessage("শেয়ার করা হয়েছে।");
+        setMessage(t("shared"));
         return;
       } catch (e) {
         if (e instanceof DOMException && e.name === "AbortError") {
-          setMessage("শেয়ার বাতিল করা হয়েছে — PDF সেভ হয়নি।");
+          setMessage(t("shareCancelledPdf"));
           return;
         }
       }
     }
     if (!pdf) {
       generate.mutate();
-      setMessage("PDF তৈরি হচ্ছে — তৈরি হলে আবার ‘PDF শেয়ার করো’ চাপ দাও।");
+      setMessage(t("pdfMakingShare"));
       return;
     }
     // File sharing unavailable: share the hisab as text, else copy it.
-    const text = props.day ? dayAsText(props.day) : "";
+    const text = props.day ? dayAsText(props.day, t, lang) : "";
     if (nav.share) {
       try {
         await nav.share({ title: "Agent Cash", text });
-        setMessage("হিসাবটা লেখা হিসেবে শেয়ার করা হয়েছে।");
+        setMessage(t("sharedAsText"));
         return;
       } catch (e) {
         if (e instanceof DOMException && e.name === "AbortError") {
-          setMessage("শেয়ার বাতিল করা হয়েছে।");
+          setMessage(t("shareCancelled"));
           return;
         }
       }
     }
     try {
       await navigator.clipboard.writeText(text);
-      setMessage("হিসাবটা কপি করা হয়েছে — WhatsApp-এ পেস্ট করে পাঠাতে পারো।");
+      setMessage(t("copied"));
     } catch {
-      setMessage("শেয়ার করা যায়নি — নিচের লিংক থেকে PDF খুলো/সেভ করো।");
+      setMessage(t("shareFailed"));
     }
   };
 
   return (
-    <div className="mb-3">
+    <>
+    <div
+      className="sticky bottom-0 z-20 -mx-4 px-4 pt-2 backdrop-blur-md"
+      style={{
+        background: "color-mix(in srgb, var(--bg) 82%, transparent)",
+        paddingBottom: "calc(env(safe-area-inset-bottom) + 12px)",
+      }}
+    >
       <div className="flex gap-2">
         <button
           type="button"
@@ -1322,14 +1334,14 @@ function PdfBar(props: { date: string; day: Day | undefined }) {
           className="btn-primary flex-1 px-3"
         >
           <Download size={16} strokeWidth={1.5} />
-          {generate.isPending ? "PDF তৈরি হচ্ছে…" : "PDF ডাউনলোড"}
+          {generate.isPending ? t("pdfMaking") : t("pdfDownload")}
         </button>
         <button
           type="button"
           onClick={share}
           className="btn-secondary flex-1 px-3"
         >
-          <Share2 size={16} strokeWidth={1.5} /> PDF শেয়ার করো
+          <Share2 size={16} strokeWidth={1.5} /> {t("pdfShare")}
         </button>
       </div>
       {message ? <p className="mt-2 text-sm text-[var(--dim)]">{message}</p> : null}
@@ -1342,7 +1354,7 @@ function PdfBar(props: { date: string; day: Day | undefined }) {
             rel="noopener noreferrer"
             className="btn-secondary"
           >
-            PDF খুলো / সেভ করো
+            {t("pdfOpen")}
           </a>
           <button
             type="button"
@@ -1350,20 +1362,21 @@ function PdfBar(props: { date: string; day: Day | undefined }) {
             aria-expanded={showPreview}
             className="btn-quiet px-4 py-2"
           >
-            <Eye size={16} strokeWidth={1.5} /> {showPreview ? "প্রিভিউ বন্ধ করো" : "PDF এখানেই দেখো"}
+            <Eye size={16} strokeWidth={1.5} /> {showPreview ? t("previewClose") : t("previewOpen")}
           </button>
         </div>
       ) : null}
-      {pdf && showPreview ? (
-        <div className="mt-3 overflow-hidden rounded-[var(--radius)] border border-[var(--border)]">
-          <iframe
-            src={pdf.url}
-            title={`${props.date} তারিখের হিসাবের PDF`}
-            className="h-[70vh] w-full bg-white"
-          />
-        </div>
-      ) : null}
     </div>
+    {pdf && showPreview ? (
+      <div className="mt-3 overflow-hidden rounded-[var(--radius)] border border-[var(--border)]">
+        <iframe
+          src={pdf.url}
+          title={t("pdfFrameTitle", { date: props.date })}
+          className="h-[70vh] w-full bg-white"
+        />
+      </div>
+    ) : null}
+    </>
   );
 }
 
@@ -1462,12 +1475,13 @@ function AnimatedText(props: { text: string; className?: string; delay?: number 
 
 
 function EyeToggle(props: { shown: boolean; onToggle: () => void }) {
+  const { t } = useLang();
   return (
     <button
       type="button"
       onClick={props.onToggle}
-      aria-label={props.shown ? "পাসওয়ার্ড লুকাও" : "পাসওয়ার্ড দেখো"}
-      title={props.shown ? "পাসওয়ার্ড লুকাও" : "পাসওয়ার্ড দেখো"}
+      aria-label={props.shown ? t("hidePassword") : t("showPassword")}
+      title={props.shown ? t("hidePassword") : t("showPassword")}
       className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-[var(--dim)] transition hover:text-[var(--text)]"
     >
       {props.shown ? (
@@ -1485,6 +1499,7 @@ function AuthScreen(props: {
   notice: string;
   onAuthed: (user: AuthUser) => void;
 }) {
+  const { t } = useLang();
   const [mode, setMode] = useState<AuthMode>(props.initialMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -1507,7 +1522,7 @@ function AuthScreen(props: {
     setError("");
     setNotice("");
     if ((mode === "signup" || mode === "reset") && password !== confirm) {
-      setError("দুইবারের পাসওয়ার্ড মিলেনি।");
+      setError(t("passwordMismatch"));
       return;
     }
     setBusy(true);
@@ -1529,7 +1544,7 @@ function AuthScreen(props: {
         setNotice(message);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "কাজটা হয়নি — আবার চেষ্টা করো।");
+      setError(err instanceof Error ? err.message : t("authFailed"));
     } finally {
       setBusy(false);
     }
@@ -1537,20 +1552,20 @@ function AuthScreen(props: {
 
   const title =
     mode === "login"
-      ? "লগইন করো"
+      ? t("loginTitle")
       : mode === "signup"
-        ? "অ্যাকাউন্ট খোলো"
+        ? t("signupTitle")
         : mode === "forgot"
-          ? "পাসওয়ার্ড ভুলে গেছো?"
-          : "নতুন পাসওয়ার্ড বসাও";
+          ? t("forgotTitle")
+          : t("resetTitle");
   const submitLabel =
     mode === "login"
-      ? "লগইন"
+      ? t("loginBtn")
       : mode === "signup"
-        ? "অ্যাকাউন্ট খোলো"
+        ? t("signupBtn")
         : mode === "forgot"
-          ? "Reset link পাঠাও"
-          : "পাসওয়ার্ড বদলাও";
+          ? t("forgotBtn")
+          : t("resetBtn");
 
   const inputCls =
     "w-full rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-base outline-none transition-colors focus:border-[var(--accent)]";
@@ -1579,7 +1594,7 @@ function AuthScreen(props: {
           {mode !== "reset" ? (
             <div>
               <label htmlFor="auth-email" className="mb-1 block text-sm text-[var(--dim)]">
-                ইমেইল
+                {t("email")}
               </label>
               <input
                 id="auth-email"
@@ -1589,14 +1604,14 @@ function AuthScreen(props: {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className={inputCls}
-                placeholder="tomar@email.com"
+                placeholder={t("emailPlaceholder")}
               />
             </div>
           ) : null}
           {mode !== "forgot" ? (
             <div>
               <label htmlFor="auth-password" className="mb-1 block text-sm text-[var(--dim)]">
-                {mode === "reset" ? "নতুন পাসওয়ার্ড" : "পাসওয়ার্ড"}
+                {mode === "reset" ? t("newPassword") : t("password")}
               </label>
               <div className="relative">
               <input
@@ -1608,7 +1623,7 @@ function AuthScreen(props: {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className={`${inputCls} pr-11`}
-                placeholder={mode === "login" ? "" : "কমপক্ষে ৮ অক্ষর"}
+                placeholder={mode === "login" ? "" : t("minChars")}
               />
               <EyeToggle shown={showPassword} onToggle={() => setShowPassword((v) => !v)} />
               </div>
@@ -1617,7 +1632,7 @@ function AuthScreen(props: {
           {mode === "signup" || mode === "reset" ? (
             <div>
               <label htmlFor="auth-confirm" className="mb-1 block text-sm text-[var(--dim)]">
-                পাসওয়ার্ড আবার লেখো
+                {t("confirmPassword")}
               </label>
               <div className="relative">
               <input
@@ -1635,7 +1650,7 @@ function AuthScreen(props: {
             </div>
           ) : null}
           <button type="submit" disabled={busy} className="btn-primary w-full py-2.5">
-            {busy ? "একটু অপেক্ষা করো…" : submitLabel}
+            {busy ? t("pleaseWait") : submitLabel}
           </button>
         </form>
 
@@ -1643,24 +1658,28 @@ function AuthScreen(props: {
           {mode === "login" ? (
             <>
               <p>
-                অ্যাকাউন্ট নেই?{" "}
+                {t("noAccount")}{" "}
                 <button type="button" className="font-medium text-[var(--accent)]" onClick={() => switchMode("signup")}>
-                  অ্যাকাউন্ট খোলো
+                  {t("signupTitle")}
                 </button>
               </p>
               <p>
                 <button type="button" className="text-[var(--dim)]" onClick={() => switchMode("forgot")}>
-                  পাসওয়ার্ড ভুলে গেছো?
+                  {t("forgotLink")}
                 </button>
               </p>
             </>
           ) : (
             <p>
               <button type="button" className="font-medium text-[var(--accent)]" onClick={() => switchMode("login")}>
-                লগইনে ফিরো
+                {t("backToLogin")}
               </button>
             </p>
           )}
+        </div>
+
+        <div className="auth-line mt-5 flex justify-center" style={{ animationDelay: "1100ms" }}>
+          <LangToggle />
         </div>
       </div>
     </main>
@@ -1670,6 +1689,7 @@ function AuthScreen(props: {
 /* ---------- app shell ---------- */
 
 export function App() {
+  const { lang, t } = useLang();
   const queryClient = useQueryClient();
   const [date, setDate] = useState(todayLocal());
   const [page, setPage] = useState<Page>("hisab");
@@ -1710,7 +1730,7 @@ export function App() {
       <div className="relative min-h-full text-[var(--text)]">
         <VideoBackground />
         <main className="relative z-10 mx-auto w-full max-w-2xl px-4 pb-10">
-          <p className="py-16 text-center text-[var(--dim)]">হিসাব লোড হচ্ছে…</p>
+          <p className="py-16 text-center text-[var(--dim)]">{t("loadingHisab")}</p>
         </main>
       </div>
     );
@@ -1741,12 +1761,12 @@ export function App() {
         onClick={() => setMenuOpen(false)}
         aria-hidden="true"
       />
-      <aside className={`drawer ${menuOpen ? "open" : ""}`} aria-label="পেজ মেনু">
+      <aside className={`drawer ${menuOpen ? "open" : ""}`} aria-label={t("drawerLabel")}>
         <div className="mb-1 flex items-center justify-between">
           <p className="text-xl font-semibold">Agent Cash</p>
           <button
             type="button"
-            aria-label="মেনু বন্ধ করো"
+            aria-label={t("menuClose")}
             onClick={() => setMenuOpen(false)}
             className="icon-btn h-9 w-9 bg-[var(--surface-alt)]"
           >
@@ -1754,26 +1774,30 @@ export function App() {
           </button>
         </div>
         <p className="mb-4 truncate text-sm text-[var(--dim)]">{user.email}</p>
-        <nav className="space-y-1" aria-label="পেজ">
-          {TABS.map((t) => (
+        <nav className="space-y-1" aria-label={t("pagesLabel")}>
+          {TABS.map((tab) => (
             <button
-              key={t.id}
+              key={tab.id}
               type="button"
-              aria-pressed={page === t.id}
+              aria-pressed={page === tab.id}
               onClick={() => {
-                setPage(t.id);
+                setPage(tab.id);
                 setMenuOpen(false);
               }}
               className={`block w-full rounded-[10px] px-4 py-3 text-left text-base font-medium transition-colors ${
-                page === t.id
+                page === tab.id
                   ? "bg-[var(--ink)] text-[var(--on-ink)]"
                   : "text-[var(--text)] hover:bg-[var(--surface-alt)]"
               }`}
             >
-              {t.label}
+              {t(tab.labelKey)}
             </button>
           ))}
         </nav>
+        <div className="mt-6">
+          <p className="mb-2 text-sm text-[var(--dim)]">{t("language")}</p>
+          <LangToggle />
+        </div>
       </aside>
       <main
         className="relative z-10 mx-auto w-full max-w-2xl px-4 pb-10"
@@ -1785,7 +1809,7 @@ export function App() {
             <div className="flex min-w-0 items-center gap-2">
               <button
                 type="button"
-                aria-label="মেনু খোলো"
+                aria-label={t("menuOpen")}
                 onClick={() => setMenuOpen(true)}
                 className="icon-btn h-10 w-10 shrink-0 bg-[var(--surface-alt)]"
               >
@@ -1806,26 +1830,26 @@ export function App() {
               }}
             >
               <LogOut size={15} strokeWidth={1.5} />
-              লগআউট
+              {t("logout")}
             </button>
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
-              aria-label="আগের দিন"
+              aria-label={t("prevDay")}
               onClick={() => setDate(shiftDate(date, -1))}
               className="icon-btn h-10 w-10 shrink-0 bg-[var(--surface-alt)]"
             >
               <ChevronLeft size={18} strokeWidth={1.5} />
             </button>
             <div className="min-w-0 flex-1 text-center">
-              <p className="truncate text-xl font-medium leading-tight">{bengaliDate(date)}</p>
+              <p className="truncate text-xl font-medium leading-tight">{formatDate(lang, date)}</p>
               <label className="mt-0.5 flex items-center justify-center gap-1 text-sm text-[var(--dim)]">
                 <CalendarDays size={16} strokeWidth={1.5} />
-                <span>তারিখ বদলাও</span>
+                <span>{t("changeDate")}</span>
                 <input
                   type="date"
-                  aria-label="তারিখ বাছো"
+                  aria-label={t("pickDate")}
                   value={date}
                   onChange={(e) => {
                     if (e.target.value) setDate(e.target.value);
@@ -1836,7 +1860,7 @@ export function App() {
             </div>
             <button
               type="button"
-              aria-label="পরের দিন"
+              aria-label={t("nextDay")}
               onClick={() => setDate(shiftDate(date, 1))}
               className="icon-btn h-10 w-10 shrink-0 bg-[var(--surface-alt)]"
             >
@@ -1850,17 +1874,17 @@ export function App() {
                 onClick={() => setDate(todayLocal())}
                 className="btn-quiet px-4 text-sm"
               >
-                আজকের তারিখে ফিরো
+                {t("backToToday")}
               </button>
             </div>
           ) : null}
-          <div className="mt-3">
-            <PdfBar date={date} day={day} />
-          </div>
         </header>
 
         <p className="mt-3 text-lg font-semibold">
-          {TABS.find((t) => t.id === page)?.label}
+          {(() => {
+            const tab = TABS.find((x) => x.id === page);
+            return tab ? t(tab.labelKey) : "";
+          })()}
         </p>
 
         <AgentPanel
@@ -1875,16 +1899,16 @@ export function App() {
         />
 
         {dayQuery.isPending ? (
-          <p className="py-10 text-center text-[var(--dim)]">হিসাব লোড হচ্ছে…</p>
+          <p className="py-10 text-center text-[var(--dim)]">{t("loadingHisab")}</p>
         ) : dayQuery.isError || !day ? (
           <div className="py-10 text-center">
-            <p className="text-[var(--danger)]">হিসাব লোড হয়নি।</p>
+            <p className="text-[var(--danger)]">{t("loadFailed")}</p>
             <button
               type="button"
               onClick={() => dayQuery.refetch()}
               className="btn-primary mt-3 px-5"
             >
-              আবার চেষ্টা করো
+              {t("retry")}
             </button>
           </div>
         ) : (
@@ -1907,6 +1931,8 @@ export function App() {
             {page === "cashRegister" ? <CashRegisterPage date={date} day={day} /> : null}
           </div>
         )}
+
+        <PdfBar date={date} day={day} />
       </main>
     </div>
   );

@@ -341,3 +341,59 @@
   padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px);
 }
 .drawer.open { transform: translateX(0); }
+
+/* ---- Text & button animation pass ---- */
+/* Buttons: lift + glow on hover, springy press, shine sweep on primary. */
+.btn-primary, .btn-secondary, .btn-quiet, .icon-btn {
+  transition: transform .22s cubic-bezier(.34,1.56,.64,1), opacity .18s ease,
+    background-color .18s ease, color .18s ease, box-shadow .25s ease;
+  will-change: transform;
+}
+.btn-primary { position: relative; overflow: hidden; }
+.btn-primary::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.35) 50%, transparent 70%);
+  transform: translateX(-120%); transition: transform .6s ease; pointer-events: none;
+}
+.btn-primary:hover:not(:disabled) {
+  opacity: 1; transform: translateY(-2px) scale(1.015);
+  box-shadow: 0 10px 24px rgb(0 0 0 / 0.22);
+}
+.btn-primary:hover:not(:disabled)::after { transform: translateX(120%); }
+.btn-primary:active:not(:disabled) { transform: translateY(0) scale(.96); box-shadow: none; }
+.btn-secondary:hover:not(:disabled), .btn-quiet:hover:not(:disabled) {
+  transform: translateY(-1.5px) scale(1.02);
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.14);
+}
+.btn-secondary:active:not(:disabled), .btn-quiet:active:not(:disabled) { transform: scale(.95); box-shadow: none; }
+.icon-btn:hover:not(:disabled) { transform: translateY(-1px) scale(1.1) rotate(-3deg); }
+.icon-btn:active:not(:disabled) { transform: scale(.9); }
+button { -webkit-tap-highlight-color: transparent; }
+
+/* Page text: content rises + sharpens from blur on page/date change,
+   cards stagger in. */
+@keyframes page-enter {
+  0% { opacity: 0; transform: translateY(18px); filter: blur(6px); }
+  100% { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+.page-enter { animation: page-enter .55s cubic-bezier(.2,.7,.2,1) both; }
+.page-enter > * { animation: page-enter .55s cubic-bezier(.2,.7,.2,1) both; }
+.page-enter > *:nth-child(2) { animation-delay: 70ms; }
+.page-enter > *:nth-child(3) { animation-delay: 140ms; }
+.page-enter > *:nth-child(4) { animation-delay: 210ms; }
+.page-enter > *:nth-child(5) { animation-delay: 280ms; }
+
+/* Headings inside pages get a soft underline sweep. */
+.page-enter h2 { position: relative; display: inline-block; }
+.page-enter h2::after {
+  content: ""; position: absolute; left: 0; bottom: -3px; height: 2px; width: 100%;
+  background: var(--accent); border-radius: 2px; transform-origin: left;
+  animation: heading-sweep .7s .25s cubic-bezier(.2,.7,.2,1) both;
+}
+@keyframes heading-sweep { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-primary, .btn-secondary, .btn-quiet, .icon-btn { transition: none; }
+  .btn-primary::after { display: none; }
+  .page-enter, .page-enter > *, .page-enter h2::after { animation: none; }
+}

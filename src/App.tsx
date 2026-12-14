@@ -1912,7 +1912,7 @@ export function App() {
             </button>
           </div>
         ) : (
-          <div key={`${date}-${syncNonce}`}>
+          <div key={`${date}-${syncNonce}-${page}`} className="page-enter">
             {page === "hisab" ? <HisabPage date={date} day={day} /> : null}
             {page === "openingClosing" ? (
               <OpeningClosingPage date={date} day={day} />

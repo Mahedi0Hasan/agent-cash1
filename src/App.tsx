@@ -4,6 +4,7 @@
 // voice/text agent on every page, and a server-generated PDF of the day.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { LOGIN_BG } from "./login-bg";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 ArrowRight,
@@ -1371,6 +1372,21 @@ function PdfBar(props: { date: string; day: Day | undefined }) {
 
 type AuthMode = "login" | "signup" | "forgot" | "reset";
 
+
+function AuthBackground() {
+  return (
+    <div className="auth-stage" aria-hidden="true">
+      <img src={LOGIN_BG} alt="" />
+      <div className="auth-marquee">
+        <span className="auth-marquee-track">
+          {"AGENT BANKING HISAB \u2022 ".repeat(4)}
+        </span>
+      </div>
+      <div className="video-grain" />
+    </div>
+  );
+}
+
 function AuthScreen(props: {
   initialMode: AuthMode;
   resetToken: string | null;
@@ -1610,7 +1626,7 @@ export function App() {
   if (!user) {
     return (
       <div className="relative min-h-full text-[var(--text)]">
-        <VideoBackground />
+        <AuthBackground />
         <AuthScreen
           initialMode={resetToken ? "reset" : "login"}
           resetToken={resetToken}

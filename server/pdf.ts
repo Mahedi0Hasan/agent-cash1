@@ -146,7 +146,7 @@ export async function buildDayPdf(day: DayData): Promise<Uint8Array> {
   };
 
   // Header
-  drawText(page, fonts, "Agent Banking Hisab", M, y - 6, 20, true);
+  drawText(page, fonts, "Agent Cash", M, y - 6, 20, true);
   y -= 32;
   drawText(page, fonts, `তারিখ: ${bengaliDate(day.date)} (${day.date})`, M, y, 12, false, dim);
   y -= 14;
@@ -260,7 +260,7 @@ export async function buildDayPdf(day: DayData): Promise<Uint8Array> {
     }
   }
 
-  doc.setTitle(`Agent Banking Hisab — ${day.date}`);
-  doc.setCreator("Agent Banking Hisab");
+  doc.setTitle(`Agent Cash — ${day.date}`);
+  doc.setCreator("Agent Cash");
   return doc.save();
 }

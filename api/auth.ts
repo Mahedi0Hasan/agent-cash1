@@ -103,7 +103,7 @@ async function sendResetEmail(
     `https://${req.headers.get("host") ?? "agent-cash1.vercel.app"}`;
   const link = `${origin}/?reset=${encodeURIComponent(token)}`;
   const from =
-    process.env.AUTH_EMAIL_FROM || "Agent Banking Hisab <onboarding@resend.dev>";
+    process.env.AUTH_EMAIL_FROM || "Agent Cash <onboarding@resend.dev>";
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
@@ -113,13 +113,13 @@ async function sendResetEmail(
     body: JSON.stringify({
       from,
       to: [email],
-      subject: "Agent Banking Hisab — পাসওয়ার্ড reset করো",
+      subject: "Agent Cash — পাসওয়ার্ড reset করো",
       text:
-        `তোমার Agent Banking Hisab অ্যাকাউন্টের পাসওয়ার্ড reset করতে নিচের লিংকে যাও:\n\n${link}\n\n` +
+        `তোমার Agent Cash অ্যাকাউন্টের পাসওয়ার্ড reset করতে নিচের লিংকে যাও:\n\n${link}\n\n` +
         "লিংকটা ১ ঘণ্টা পর্যন্ত কাজ করবে এবং একবারই ব্যবহার করা যাবে।\n" +
         "তুমি যদি reset চেয়ে না থাকো, তাহলে এই ইমেইলটা উপেক্ষা করো — তোমার পাসওয়ার্ড বদলাবে না।",
       html:
-        `<p>তোমার Agent Banking Hisab অ্যাকাউন্টের পাসওয়ার্ড reset করতে নিচের লিংকে যাও:</p>` +
+        `<p>তোমার Agent Cash অ্যাকাউন্টের পাসওয়ার্ড reset করতে নিচের লিংকে যাও:</p>` +
         `<p><a href="${link}">${link}</a></p>` +
         `<p>লিংকটা ১ ঘণ্টা পর্যন্ত কাজ করবে এবং একবারই ব্যবহার করা যাবে।<br>` +
         `তুমি যদি reset চেয়ে না থাকো, তাহলে এই ইমেইলটা উপেক্ষা করো — তোমার পাসওয়ার্ড বদলাবে না।</p>`,

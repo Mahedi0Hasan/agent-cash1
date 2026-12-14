@@ -1,4 +1,4 @@
-// Agent Banking Hisab — Bengali daily cash ledger for Eastern Bank PLC agent
+// Agent Cash — Bengali daily cash ledger for Eastern Bank PLC agent
 // banking. Four pages (হিসাব / Opening – Closing / Grand Balance / Cash
 // Register with নোট গণনা), one date picker for all of them, a Bengali
 // voice/text agent on every page, and a server-generated PDF of the day.
@@ -1218,7 +1218,7 @@ function AgentPanel(props: { date: string; page: Page; onApplied: () => void }) 
 
 function dayAsText(day: Day): string {
   const lines: string[] = [
-    `Agent Banking Hisab — ${bengaliDate(day.date)} (${day.date})`,
+    `Agent Cash — ${bengaliDate(day.date)} (${day.date})`,
     `Opening Balance: ${taka(day.ledger.openingPaisa)}`,
     `মোট জমা: ${taka(day.ledger.totalDepositPaisa)} | মোট উত্তোলন: ${taka(day.ledger.totalWithdrawalPaisa)} | মোট কমিশন: ${taka(day.ledger.totalCommissionPaisa)} | মোট খরচ: ${taka(day.ledger.totalExpensePaisa)}`,
     `Closing Balance: ${taka(day.ledger.closingPaisa)}`,
@@ -1292,7 +1292,7 @@ function PdfBar(props: { date: string; day: Day | undefined }) {
     const text = props.day ? dayAsText(props.day) : "";
     if (nav.share) {
       try {
-        await nav.share({ title: "Agent Banking Hisab", text });
+        await nav.share({ title: "Agent Cash", text });
         setMessage("হিসাবটা লেখা হিসেবে শেয়ার করা হয়েছে।");
         return;
       } catch (e) {
@@ -1432,7 +1432,7 @@ function AuthBackground() {
       <div className="auth-glow" ref={glowRef} />
       <div className="auth-marquee">
         <span className="auth-marquee-track">
-          {"AGENT BANKING HISAB \u2022 ".repeat(4)}
+          {"AGENT CASH \u2022 ".repeat(4)}
         </span>
       </div>
       <div className="video-grain" />
@@ -1539,7 +1539,7 @@ function AuthScreen(props: {
       style={{ paddingTop: "env(safe-area-inset-top)" }}
     >
       <div className="auth-card rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-5">
-        <h1 className="text-center text-2xl font-semibold"><AnimatedText text="Agent Banking Hisab" /></h1>
+        <h1 className="text-center text-2xl font-semibold"><AnimatedText text="Agent Cash" /></h1>
         <p className="auth-line mt-1 text-center text-sm text-[var(--dim)]" style={{ animationDelay: "650ms" }}>
           {mode === "forgot"
             ? "তোমার ইমেইলে পাসওয়ার্ড reset-এর লিংক পাঠানো হবে।"

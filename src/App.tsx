@@ -1440,6 +1440,24 @@ function AuthBackground() {
   );
 }
 
+
+function AnimatedText(props: { text: string; className?: string; delay?: number }) {
+  return (
+    <span className={props.className} aria-label={props.text}>
+      {props.text.split("").map((ch, i) => (
+        <span
+          key={i}
+          aria-hidden="true"
+          className="auth-letter"
+          style={{ animationDelay: `${(props.delay ?? 0) + i * 45}ms` }}
+        >
+          {ch === " " ? "\u00a0" : ch}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 function AuthScreen(props: {
   initialMode: AuthMode;
   resetToken: string | null;
@@ -1521,15 +1539,15 @@ function AuthScreen(props: {
       style={{ paddingTop: "env(safe-area-inset-top)" }}
     >
       <div className="auth-card rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-5">
-        <h1 className="text-center text-2xl font-semibold">Agent Banking Hisab</h1>
-        <p className="mt-1 text-center text-sm text-[var(--dim)]">
+        <h1 className="text-center text-2xl font-semibold"><AnimatedText text="Agent Banking Hisab" /></h1>
+        <p className="auth-line mt-1 text-center text-sm text-[var(--dim)]" style={{ animationDelay: "650ms" }}>
           {mode === "forgot"
             ? "তোমার ইমেইলে পাসওয়ার্ড reset-এর লিংক পাঠানো হবে।"
             : mode === "reset"
               ? "নতুন পাসওয়ার্ড বসিয়ে আবার লগইন করো।"
               : "তোমার হিসাব শুধু তোমার অ্যাকাউন্টেই থাকবে।"}
         </p>
-        <h2 className="mt-5 text-lg font-medium">{title}</h2>
+        <h2 key={mode} className="mt-5 text-lg font-medium"><AnimatedText text={title} delay={150} /></h2>
 
         {notice ? (
           <p className="mt-3 rounded-[10px] bg-[var(--accent-soft)] px-3 py-2 text-sm text-[var(--accent)]">
@@ -1542,7 +1560,7 @@ function AuthScreen(props: {
           </p>
         ) : null}
 
-        <form onSubmit={submit} className="mt-4 space-y-3">
+        <form onSubmit={submit} className="auth-line mt-4 space-y-3" style={{ animationDelay: "800ms" }}>
           {mode !== "reset" ? (
             <div>
               <label htmlFor="auth-email" className="mb-1 block text-sm text-[var(--dim)]">
@@ -1600,7 +1618,7 @@ function AuthScreen(props: {
           </button>
         </form>
 
-        <div className="mt-4 space-y-1 text-center text-sm">
+        <div className="auth-line mt-4 space-y-1 text-center text-sm" style={{ animationDelay: "950ms" }}>
           {mode === "login" ? (
             <>
               <p>

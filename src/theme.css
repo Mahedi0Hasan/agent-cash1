@@ -302,3 +302,24 @@
   100% { transform: translate(-50%,-160%) scale(1.15) rotate(50deg); opacity: 0; }
 }
 .auth-stage .auth-parallax { position: absolute; inset: -2.5%; will-change: transform; }
+
+/* Pulse-3D-style text animation on the login page:
+   letters rise + sharpen from blur, staggered; lines follow. */
+@keyframes auth-letter {
+  0%   { opacity: 0; transform: translateY(0.55em) rotate(3deg); filter: blur(10px); }
+  60%  { opacity: 1; filter: blur(2px); }
+  100% { opacity: 1; transform: translateY(0) rotate(0deg); filter: blur(0); }
+}
+.auth-letter {
+  display: inline-block; opacity: 0;
+  animation: auth-letter .8s cubic-bezier(.2,.7,.2,1) forwards;
+  will-change: transform, opacity, filter;
+}
+@keyframes auth-line {
+  0%   { opacity: 0; transform: translateY(16px); filter: blur(8px); }
+  100% { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+.auth-line { opacity: 0; animation: auth-line .7s cubic-bezier(.2,.7,.2,1) forwards; }
+@media (prefers-reduced-motion: reduce) {
+  .auth-letter, .auth-line { animation: none; opacity: 1; }
+}

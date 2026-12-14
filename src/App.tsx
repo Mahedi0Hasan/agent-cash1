@@ -1540,13 +1540,6 @@ function AuthScreen(props: {
     >
       <div className="auth-card rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-5">
         <h1 className="text-center text-2xl font-semibold"><AnimatedText text="Agent Cash" /></h1>
-        <p className="auth-line mt-1 text-center text-sm text-[var(--dim)]" style={{ animationDelay: "650ms" }}>
-          {mode === "forgot"
-            ? "তোমার ইমেইলে পাসওয়ার্ড reset-এর লিংক পাঠানো হবে।"
-            : mode === "reset"
-              ? "নতুন পাসওয়ার্ড বসিয়ে আবার লগইন করো।"
-              : "তোমার হিসাব শুধু তোমার অ্যাকাউন্টেই থাকবে।"}
-        </p>
         <h2 key={mode} className="mt-5 text-lg font-medium"><AnimatedText text={title} delay={150} /></h2>
 
         {notice ? (

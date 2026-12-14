@@ -262,3 +262,43 @@
 @media (prefers-reduced-motion: reduce) {
   .auth-stage img, .auth-marquee-track { animation: none; }
 }
+
+/* Login card: always light glass over the pink backdrop, even in dark mode. */
+.auth-card {
+  --surface: rgba(255,255,255,.9);
+  --surface-alt: rgba(255,255,255,.75);
+  --text: #1b1d1b;
+  --dim: #5b605b;
+  --border: rgb(27 29 27 / 0.1);
+  --ink: #1b1d1b;
+  --on-ink: #ffffff;
+  --accent: #0b6e4f;
+  --accent-soft: #e7f1ec;
+  --danger: #c62f2f;
+  --danger-soft: #fbeae9;
+  color: var(--text);
+  backdrop-filter: blur(16px) saturate(1.2);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  box-shadow: 0 24px 60px rgb(120 0 60 / 0.35);
+}
+
+/* Cursor-follow glow + sparkle trail on the login page (Muse-style). */
+.auth-glow {
+  position: absolute; width: 340px; height: 340px; border-radius: 50%;
+  pointer-events: none; z-index: 1;
+  background: radial-gradient(circle, rgba(255,255,255,.55) 0%, rgba(255,180,220,.28) 38%, rgba(255,180,220,0) 70%);
+  transform: translate(-50%,-50%);
+  opacity: 0; transition: opacity .4s ease;
+  mix-blend-mode: screen;
+}
+.auth-spark {
+  position: absolute; z-index: 2; pointer-events: none;
+  color: #fff; text-shadow: 0 0 10px rgba(255,255,255,.9), 0 0 22px rgba(255,120,190,.8);
+  animation: auth-spark 900ms ease-out forwards;
+  will-change: transform, opacity;
+}
+@keyframes auth-spark {
+  0%   { transform: translate(-50%,-50%) scale(.4) rotate(0deg); opacity: 1; }
+  100% { transform: translate(-50%,-160%) scale(1.15) rotate(50deg); opacity: 0; }
+}
+.auth-stage .auth-parallax { position: absolute; inset: -2.5%; will-change: transform; }

@@ -1374,9 +1374,62 @@ type AuthMode = "login" | "signup" | "forgot" | "reset";
 
 
 function AuthBackground() {
+  const stageRef = useRef<HTMLDivElement>(null);
+  const parRef = useRef<HTMLDivElement>(null);
+  const glowRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let raf = 0;
+    let tx = 0, ty = 0, cx = 0, cy = 0;
+    let lastSpark = 0;
+    const GLYPHS = ["\u2726", "\u2727", "\u2736", "\u00b7"];
+    const onMove = (e: PointerEvent) => {
+      tx = e.clientX / window.innerWidth - 0.5;
+      ty = e.clientY / window.innerHeight - 0.5;
+      const glow = glowRef.current;
+      if (glow) {
+        glow.style.left = `${e.clientX}px`;
+        glow.style.top = `${e.clientY}px`;
+        glow.style.opacity = "1";
+      }
+      const now = performance.now();
+      if (now - lastSpark > 55) {
+        lastSpark = now;
+        const sp = document.createElement("span");
+        sp.className = "auth-spark";
+        sp.textContent = GLYPHS[Math.floor(Math.random() * GLYPHS.length)];
+        sp.style.left = `${e.clientX + (Math.random() * 26 - 13)}px`;
+        sp.style.top = `${e.clientY + (Math.random() * 18 - 9)}px`;
+        sp.style.fontSize = `${10 + Math.random() * 14}px`;
+        stage.appendChild(sp);
+        window.setTimeout(() => sp.remove(), 950);
+      }
+    };
+    const tick = () => {
+      cx += (tx - cx) * 0.06;
+      cy += (ty - cy) * 0.06;
+      if (parRef.current) {
+        parRef.current.style.transform = `translate(${(-cx * 26).toFixed(1)}px, ${(-cy * 18).toFixed(1)}px)`;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    window.addEventListener("pointermove", onMove, { passive: true });
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("pointermove", onMove);
+    };
+  }, []);
+
   return (
-    <div className="auth-stage" aria-hidden="true">
-      <img src={LOGIN_BG} alt="" />
+    <div className="auth-stage" aria-hidden="true" ref={stageRef}>
+      <div className="auth-parallax" ref={parRef}>
+        <img src={LOGIN_BG} alt="" />
+      </div>
+      <div className="auth-glow" ref={glowRef} />
       <div className="auth-marquee">
         <span className="auth-marquee-track">
           {"AGENT BANKING HISAB \u2022 ".repeat(4)}
@@ -1467,7 +1520,7 @@ function AuthScreen(props: {
       className="relative z-10 mx-auto flex min-h-full w-full max-w-md flex-col justify-center px-4 py-10"
       style={{ paddingTop: "env(safe-area-inset-top)" }}
     >
-      <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[0_2px_16px_rgb(0_0_0/0.06)]">
+      <div className="auth-card rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-5">
         <h1 className="text-center text-2xl font-semibold">Agent Banking Hisab</h1>
         <p className="mt-1 text-center text-sm text-[var(--dim)]">
           {mode === "forgot"

@@ -16,6 +16,8 @@ Download,
 Eye,
 Lock,
 LogOut,
+Menu,
+X,
 Mic,
 Plus,
 Send,
@@ -1671,6 +1673,7 @@ export function App() {
   const queryClient = useQueryClient();
   const [date, setDate] = useState(todayLocal());
   const [page, setPage] = useState<Page>("hisab");
+  const [menuOpen, setMenuOpen] = useState(false);
   const [syncNonce, setSyncNonce] = useState(0);
   const [resetToken] = useState<string | null>(() =>
     new URLSearchParams(window.location.search).get("reset"),
@@ -1733,6 +1736,45 @@ export function App() {
   return (
     <div className="relative min-h-full text-[var(--text)]">
       <VideoBackground />
+      <div
+        className={`drawer-overlay ${menuOpen ? "open" : ""}`}
+        onClick={() => setMenuOpen(false)}
+        aria-hidden="true"
+      />
+      <aside className={`drawer ${menuOpen ? "open" : ""}`} aria-label="পেজ মেনু">
+        <div className="mb-1 flex items-center justify-between">
+          <p className="text-xl font-semibold">Agent Cash</p>
+          <button
+            type="button"
+            aria-label="মেনু বন্ধ করো"
+            onClick={() => setMenuOpen(false)}
+            className="icon-btn h-9 w-9 bg-[var(--surface-alt)]"
+          >
+            <X size={18} strokeWidth={1.8} />
+          </button>
+        </div>
+        <p className="mb-4 truncate text-sm text-[var(--dim)]">{user.email}</p>
+        <nav className="space-y-1" aria-label="পেজ">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              aria-pressed={page === t.id}
+              onClick={() => {
+                setPage(t.id);
+                setMenuOpen(false);
+              }}
+              className={`block w-full rounded-[10px] px-4 py-3 text-left text-base font-medium transition-colors ${
+                page === t.id
+                  ? "bg-[var(--ink)] text-[var(--on-ink)]"
+                  : "text-[var(--text)] hover:bg-[var(--surface-alt)]"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </nav>
+      </aside>
       <main
         className="relative z-10 mx-auto w-full max-w-2xl px-4 pb-10"
         style={{ paddingTop: "env(safe-area-inset-top)" }}
@@ -1740,7 +1782,20 @@ export function App() {
         {/* date picker — applies to every page */}
         <header className="pt-3">
           <div className="mb-2 flex items-center justify-between gap-2">
-            <p className="min-w-0 truncate text-sm text-[var(--dim)]">{user.email}</p>
+            <div className="flex min-w-0 items-center gap-2">
+              <button
+                type="button"
+                aria-label="মেনু খোলো"
+                onClick={() => setMenuOpen(true)}
+                className="icon-btn h-10 w-10 shrink-0 bg-[var(--surface-alt)]"
+              >
+                <Menu size={20} strokeWidth={1.8} />
+              </button>
+              <div className="min-w-0">
+                <p className="truncate text-base font-semibold leading-tight">Agent Cash</p>
+                <p className="truncate text-xs text-[var(--dim)]">{user.email}</p>
+              </div>
+            </div>
             <button
               type="button"
               className="btn-quiet shrink-0 text-sm"
@@ -1804,29 +1859,9 @@ export function App() {
           </div>
         </header>
 
-        {/* page tabs */}
-        <nav
-          aria-label="পেজ"
-          className="sticky top-0 z-10 -mx-4 bg-[var(--bg)] px-4 py-2"
-        >
-          <div className="grid grid-cols-4 gap-1 rounded-[var(--radius)] bg-[var(--surface-alt)] p-1">
-            {TABS.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                aria-pressed={page === t.id}
-                onClick={() => setPage(t.id)}
-                className={`rounded-lg px-1 py-2 text-[13px] font-medium leading-tight transition-colors ${
-                  page === t.id
-                    ? "bg-[var(--surface)] text-[var(--text)] shadow-[0_1px_2px_rgb(0_0_0/0.06)]"
-                    : "text-[var(--dim)]"
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-        </nav>
+        <p className="mt-3 text-lg font-semibold">
+          {TABS.find((t) => t.id === page)?.label}
+        </p>
 
         <AgentPanel
           date={date}

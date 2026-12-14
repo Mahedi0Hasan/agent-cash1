@@ -1458,6 +1458,25 @@ function AnimatedText(props: { text: string; className?: string; delay?: number 
   );
 }
 
+
+function EyeToggle(props: { shown: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={props.onToggle}
+      aria-label={props.shown ? "পাসওয়ার্ড লুকাও" : "পাসওয়ার্ড দেখো"}
+      title={props.shown ? "পাসওয়ার্ড লুকাও" : "পাসওয়ার্ড দেখো"}
+      className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-[var(--dim)] transition hover:text-[var(--text)]"
+    >
+      {props.shown ? (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>
+      ) : (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+      )}
+    </button>
+  );
+}
+
 function AuthScreen(props: {
   initialMode: AuthMode;
   resetToken: string | null;
@@ -1471,6 +1490,7 @@ function AuthScreen(props: {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState(props.notice);
   const [busy, setBusy] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const switchMode = (m: AuthMode) => {
     setMode(m);
@@ -1576,17 +1596,20 @@ function AuthScreen(props: {
               <label htmlFor="auth-password" className="mb-1 block text-sm text-[var(--dim)]">
                 {mode === "reset" ? "নতুন পাসওয়ার্ড" : "পাসওয়ার্ড"}
               </label>
+              <div className="relative">
               <input
                 id="auth-password"
-                type="password"
+                type={showPassword ? "text" : "password"}
                 autoComplete={mode === "login" ? "current-password" : "new-password"}
                 required
                 minLength={mode === "login" ? undefined : 8}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className={inputCls}
+                className={`${inputCls} pr-11`}
                 placeholder={mode === "login" ? "" : "কমপক্ষে ৮ অক্ষর"}
               />
+              <EyeToggle shown={showPassword} onToggle={() => setShowPassword((v) => !v)} />
+              </div>
             </div>
           ) : null}
           {mode === "signup" || mode === "reset" ? (
@@ -1594,16 +1617,19 @@ function AuthScreen(props: {
               <label htmlFor="auth-confirm" className="mb-1 block text-sm text-[var(--dim)]">
                 পাসওয়ার্ড আবার লেখো
               </label>
+              <div className="relative">
               <input
                 id="auth-confirm"
-                type="password"
+                type={showPassword ? "text" : "password"}
                 autoComplete="new-password"
                 required
                 minLength={8}
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
-                className={inputCls}
+                className={`${inputCls} pr-11`}
               />
+              <EyeToggle shown={showPassword} onToggle={() => setShowPassword((v) => !v)} />
+              </div>
             </div>
           ) : null}
           <button type="submit" disabled={busy} className="btn-primary w-full py-2.5">

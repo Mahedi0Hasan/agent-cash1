@@ -1540,7 +1540,7 @@ function AuthScreen(props: {
     >
       <div className="auth-card rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-5">
         <h1 className="text-center text-2xl font-semibold"><AnimatedText text="Agent Cash" /></h1>
-        <h2 key={mode} className="mt-5 text-lg font-medium"><AnimatedText text={title} delay={150} /></h2>
+        <h2 key={mode} className="auth-line mt-5 text-lg font-medium" style={{ animationDelay: "150ms" }}>{title}</h2>
 
         {notice ? (
           <p className="mt-3 rounded-[10px] bg-[var(--accent-soft)] px-3 py-2 text-sm text-[var(--accent)]">

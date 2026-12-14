@@ -56,6 +56,169 @@ const TX_LABELS: Record<TxType, string> = {
 
 const DENOMINATIONS = [1000, 500, 200, 100, 50, 20, 10, 5, 2, 1];
 
+/* ---------- scroll-scrubbed video background ----------
+   From the Cast & Render landing prompt, adapted for the ledger: the same
+   fixed full-screen video, veil and grain sit behind the app, and page
+   scroll scrubs the video frame by frame. The landing panels, chrome and
+   blocking preloader are left out — the hisab must open instantly — so the
+   video preloads as a blob in the background and fades in when ready.
+   The clip is all-intra (every frame a keyframe), so a scrub can land on
+   an exact frame instantly; seeking inside a buffered blob is near
+   instant while range requests over the network are a slideshow. */
+
+const VIDEO_URL =
+  "https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/45567745-d826-44a2-a5ce-7ef670944e60.mp4";
+
+function VideoBackground() {
+  const clipRef = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    const clip = clipRef.current;
+    if (!clip) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    let duration = 0;
+    let ready = false;
+    let progress = 0;
+    let seekTo = 0;
+    let seekAt = 0;
+    let raf = 0;
+    let attached = false;
+    let objectUrl: string | null = null;
+
+    const readScroll = () => {
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      progress =
+        max > 0 ? Math.min(1, Math.max(0, window.pageYOffset / max)) : 0;
+      if (duration) seekTo = progress * duration;
+    };
+
+    const frame = () => {
+      if (ready && duration && !reduced) {
+        const gap = seekTo - seekAt;
+        if (Math.abs(gap) > 0.0008) {
+          // Easing currentTime toward the scroll target (rather than
+          // snapping) turns a jumpy scrub into a smooth one.
+          seekAt += gap * 0.115;
+          if (clip.readyState >= 2 && !clip.seeking) {
+            try {
+              clip.currentTime = seekAt;
+            } catch {
+              /* ignore */
+            }
+          }
+        }
+      }
+      raf = requestAnimationFrame(frame);
+    };
+
+    const onMeta = () => {
+      duration = clip.duration || 0;
+      clip.pause();
+      readScroll();
+      seekAt = seekTo;
+      try {
+        clip.currentTime = seekAt;
+      } catch {
+        /* ignore */
+      }
+    };
+    const onReady = () => {
+      ready = true;
+      clip.style.opacity = "1";
+      readScroll();
+      seekAt = seekTo;
+    };
+
+    const attach = (src: string) => {
+      if (attached) return;
+      attached = true;
+      clip.addEventListener("loadedmetadata", onMeta);
+      clip.addEventListener("loadeddata", onReady);
+      clip.addEventListener("canplaythrough", onReady);
+      clip.src = src;
+      clip.load();
+    };
+
+    // Background blob preload; fall back to streaming the URL directly
+    // (covers CORS failure, abort, and offline).
+    const controller =
+      typeof AbortController !== "undefined" ? new AbortController() : null;
+    const bail = window.setTimeout(() => {
+      if (!attached) {
+        controller?.abort();
+        attach(VIDEO_URL);
+      }
+    }, 15000);
+    fetch(VIDEO_URL, controller ? { signal: controller.signal } : undefined)
+      .then(async (res) => {
+        if (!res.ok || !res.body) throw new Error("bad response");
+        const reader = res.body.getReader();
+        const chunks: Uint8Array[] = [];
+        for (;;) {
+          const r = await reader.read();
+          if (r.done) break;
+          chunks.push(r.value);
+        }
+        return new Blob(chunks as BlobPart[], { type: "video/mp4" });
+      })
+      .then((blob) => {
+        window.clearTimeout(bail);
+        objectUrl = URL.createObjectURL(blob);
+        attach(objectUrl);
+      })
+      .catch(() => {
+        window.clearTimeout(bail);
+        attach(VIDEO_URL);
+      });
+
+    // iOS will not paint a frame from a video that has never been played,
+    // so nudge it once on the first interaction and pause immediately.
+    const unlock = () => {
+      const p = clip.play();
+      if (p && p.then) p.then(() => clip.pause()).catch(() => {});
+      else clip.pause();
+    };
+    const events = ["touchstart", "pointerdown", "wheel", "keydown"] as const;
+    events.forEach((ev) =>
+      window.addEventListener(ev, unlock, { once: true, passive: true }),
+    );
+
+    window.addEventListener("scroll", readScroll, { passive: true });
+    window.addEventListener("resize", readScroll);
+    readScroll();
+    raf = requestAnimationFrame(frame);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(bail);
+      controller?.abort();
+      window.removeEventListener("scroll", readScroll);
+      window.removeEventListener("resize", readScroll);
+      events.forEach((ev) => window.removeEventListener(ev, unlock));
+      clip.removeEventListener("loadedmetadata", onMeta);
+      clip.removeEventListener("loadeddata", onReady);
+      clip.removeEventListener("canplaythrough", onReady);
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, []);
+
+  return (
+    <div className="video-stage" aria-hidden="true">
+      <video
+        ref={clipRef}
+        muted
+        playsInline
+        preload="auto"
+        disablePictureInPicture
+        style={{ opacity: 0, transition: "opacity .9s cubic-bezier(.22,.61,.36,1)" }}
+      />
+      <div className="video-veil" />
+      <div className="video-grain" />
+    </div>
+  );
+}
+
 /* ---------- small pieces ---------- */
 
 function MoneyField(props: {
@@ -1216,9 +1379,10 @@ export function App() {
   const isToday = date === todayLocal();
 
   return (
-    <div className="min-h-full bg-[var(--bg)] text-[var(--text)]">
+    <div className="relative min-h-full text-[var(--text)]">
+      <VideoBackground />
       <main
-        className="mx-auto w-full max-w-2xl px-4 pb-10"
+        className="relative z-10 mx-auto w-full max-w-2xl px-4 pb-10"
         style={{ paddingTop: "env(safe-area-inset-top)" }}
       >
         {/* date picker — applies to every page */}

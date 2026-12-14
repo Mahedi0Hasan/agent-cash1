@@ -183,3 +183,56 @@
     padding-bottom: 0.5rem;
   }
 }
+
+/* ---------- Scroll-scrubbed video background (Cast & Render prompt) ----------
+   Fixed full-screen video behind the ledger; page scroll scrubs it frame
+   by frame (see VideoBackground in App.tsx). The veil is heavier than the
+   landing-page original so ledger text stays readable over the footage;
+   cards keep their opaque surfaces. */
+.video-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  background: #f2f0ec;
+  pointer-events: none;
+}
+.video-stage video {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 100%;
+  height: 100%;
+  transform: translate(-50%, -50%) scale(1.02);
+  object-fit: cover;
+  filter: contrast(1.02);
+  will-change: transform;
+}
+.video-veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(to bottom, rgba(242,240,236,.78) 0%, rgba(242,240,236,.42) 22%, rgba(242,240,236,.42) 78%, rgba(242,240,236,.82) 100%),
+    radial-gradient(100% 80% at 50% 48%, rgba(242,240,236,0) 0%, rgba(242,240,236,.40) 100%),
+    rgba(242,240,236,.38);
+}
+.video-grain {
+  position: absolute;
+  inset: -50%;
+  opacity: .13;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/></filter><rect width='140' height='140' filter='url(%23n)' opacity='.5'/></svg>");
+}
+@media (prefers-color-scheme: dark) {
+  .video-stage { background: #131413; }
+  .video-stage video { filter: contrast(1.02) brightness(.5); }
+  .video-veil {
+    background:
+      linear-gradient(to bottom, rgba(19,20,19,.82) 0%, rgba(19,20,19,.55) 22%, rgba(19,20,19,.55) 78%, rgba(19,20,19,.86) 100%),
+      radial-gradient(100% 80% at 50% 48%, rgba(19,20,19,0) 0%, rgba(19,20,19,.45) 100%),
+      rgba(19,20,19,.45);
+  }
+  .video-grain { mix-blend-mode: screen; opacity: .08; }
+}

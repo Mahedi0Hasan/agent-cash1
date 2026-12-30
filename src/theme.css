@@ -397,3 +397,59 @@ button { -webkit-tap-highlight-color: transparent; }
   .btn-primary::after { display: none; }
   .page-enter, .page-enter > *, .page-enter h2::after { animation: none; }
 }
+
+/* ---------- Mobile-friendly pass ----------
+   Same design, fitted to phones (~360-430px): no horizontal scroll,
+   44px tap targets, 16px inputs (no iOS focus zoom), big totals that
+   shrink instead of overflowing, sticky bars clear of the home bar. */
+html, body {
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+body { min-height: 100dvh; }
+/* Any input without an explicit size utility gets 16px, so iOS Safari
+   does not auto-zoom on focus (date picker included). */
+input, select, textarea { font-size: 16px; }
+input[type="date"] { color-scheme: light dark; }
+/* Fixed stages use the large viewport height so the mobile URL bar
+   showing/hiding does not make the background jump. */
+.video-stage, .auth-stage { height: 100lvh; }
+.drawer { overscroll-behavior: contain; }
+.drawer-overlay { touch-action: none; }
+
+@media (max-width: 640px) {
+  button, [role="button"], select, summary,
+  input:not([type="checkbox"], [type="radio"]) {
+    min-height: 2.75rem; /* 44px */
+  }
+  .icon-btn { min-width: 2.75rem; min-height: 2.75rem; }
+  .btn-primary, .btn-secondary {
+    min-height: 3rem;
+    padding: 0.75rem 1rem;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .btn-quiet { min-height: 2.75rem; padding: 0.5rem 0.875rem; }
+  /* Closing / CASH headline figures: scale with the screen so a
+     crore-scale lakh-grouped amount never pushes the page sideways. */
+  p.tnum.text-4xl {
+    font-size: clamp(1.7rem, 9.5vw, 2.25rem);
+    overflow-wrap: anywhere;
+  }
+  /* Marquee stays a backdrop accent, not a wall, on small screens. */
+  .auth-marquee { font-size: clamp(40px, 13vw, 150px); }
+  .auth-glow { width: 240px; height: 240px; }
+}
+
+/* Touch devices: no sticky hover lift after a tap. */
+@media (hover: none) {
+  .btn-primary:hover:not(:disabled),
+  .btn-secondary:hover:not(:disabled),
+  .btn-quiet:hover:not(:disabled),
+  .icon-btn:hover:not(:disabled) {
+    transform: none;
+    box-shadow: none;
+  }
+  .btn-primary:hover:not(:disabled)::after { transform: translateX(-120%); }
+}

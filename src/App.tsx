@@ -252,7 +252,7 @@ function MoneyField(props: {
           value={props.value}
           onChange={(e) => props.onChange(e.target.value)}
           placeholder="0"
-          className="tnum w-full min-w-0 border-b border-[var(--border)] bg-transparent py-1 text-xl font-medium outline-none transition-colors focus:border-[var(--accent)] disabled:opacity-50"
+          className="tnum min-h-11 w-full min-w-0 border-b border-[var(--border)] bg-transparent py-2 text-xl font-medium outline-none transition-colors focus:border-[var(--accent)] disabled:opacity-50"
         />
       </div>
       {parsed != null && !Number.isNaN(parsed) && props.value.trim() !== "" ? (
@@ -286,8 +286,8 @@ function Row(props: {
     <div
       className={`flex items-baseline justify-between gap-4 py-1.5 ${props.total ? "ledger-total" : ""}`}
     >
-      <span className={`${props.bold ? "font-medium" : ""} ${color}`}>{props.label}</span>
-      <span className={`tnum text-right ${props.bold ? "text-lg font-semibold" : "font-medium"} ${color}`}>
+      <span className={`min-w-0 ${props.bold ? "font-medium" : ""} ${color}`}>{props.label}</span>
+      <span className={`tnum shrink-0 whitespace-nowrap text-right ${props.bold ? "text-lg font-semibold" : "font-medium"} ${color}`}>
         {props.paisa == null ? "—" : `${taka(props.paisa)}${props.suffix ?? ""}`}
       </span>
     </div>
@@ -446,7 +446,7 @@ function HisabPage(props: { date: string; day: Day }) {
               role="tab"
               aria-selected={txType === t}
               onClick={() => setTxType(t)}
-              className={`rounded-lg py-2 text-sm font-medium transition-colors ${
+              className={`min-h-11 rounded-lg px-1 py-2 text-[13px] font-medium leading-tight transition-colors sm:text-sm ${
                 txType === t
                   ? "bg-[var(--surface)] text-[var(--text)] shadow-[0_1px_2px_rgb(0_0_0/0.06)]"
                   : "text-[var(--dim)]"
@@ -467,7 +467,7 @@ function HisabPage(props: { date: string; day: Day }) {
           value={txNote}
           onChange={(e) => setTxNote(e.target.value)}
           placeholder={t("notePlaceholder")}
-          className="w-full border-b border-[var(--border)] bg-transparent py-1 text-base outline-none focus:border-[var(--accent)]"
+          className="min-h-11 w-full border-b border-[var(--border)] bg-transparent py-2 text-base outline-none focus:border-[var(--accent)]"
         />
         {txError ? <p className="py-1 text-sm text-[var(--danger)]">{txError}</p> : null}
         <button
@@ -517,7 +517,7 @@ function HisabPage(props: { date: string; day: Day }) {
                     type="button"
                     aria-label={t("deleteTx", { label: txLabel(tx.type), amount: taka(tx.amountPaisa) })}
                     onClick={() => deleteTx.mutate(tx.id)}
-                    className="icon-btn h-9 w-9 hover:text-[var(--danger)]"
+                    className="icon-btn h-11 w-11 shrink-0 hover:text-[var(--danger)]"
                   >
                     <Trash2 size={16} strokeWidth={1.5} />
                   </button>
@@ -712,7 +712,7 @@ function GrandBalancePage(props: {
             onClick={guard(() => toggleLock.mutate())}
             disabled={toggleLock.isPending}
             aria-label={locked ? t("unlockGrand") : t("lockGrand")}
-            className={`ml-auto flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-medium transition-colors ${
+            className={`ml-auto flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
               locked
                 ? "bg-[var(--accent-soft)] text-[var(--accent)]"
                 : "bg-[var(--surface-alt)] text-[var(--dim)]"
@@ -865,11 +865,11 @@ function CashRegisterPage(props: { date: string; day: Day }) {
                   setLines(lines.map((l, j) => (j === i ? { ...l, name: e.target.value } : l)))
                 }
                 placeholder={t("lineName")}
-                className="w-full border-b border-[var(--border)] bg-transparent py-1 text-base outline-none focus:border-[var(--accent)]"
+                className="min-h-11 w-full border-b border-[var(--border)] bg-transparent py-2 text-base outline-none focus:border-[var(--accent)]"
               />
             </div>
-            <span className="pb-2 text-[var(--dim)]">=</span>
-            <div className="w-32 shrink-0">
+            <span className="pb-3 text-[var(--dim)]">=</span>
+            <div className="w-28 shrink-0 sm:w-32">
               <label className="mb-1 block text-xs text-[var(--dim)]" htmlFor={`line-amt-${i}`}>
                 {t("amountMinus")}
               </label>
@@ -883,14 +883,14 @@ function CashRegisterPage(props: { date: string; day: Day }) {
                   setLines(lines.map((l, j) => (j === i ? { ...l, amount: e.target.value } : l)))
                 }
                 placeholder="0"
-                className="tnum w-full border-b border-[var(--border)] bg-transparent py-1 text-right text-lg font-medium outline-none focus:border-[var(--accent)]"
+                className="tnum min-h-11 w-full border-b border-[var(--border)] bg-transparent py-2 text-right text-lg font-medium outline-none focus:border-[var(--accent)]"
               />
             </div>
             <button
               type="button"
               aria-label={t("deleteLine", { name: line.name || t("lineFallback", { n: i + 1 }) })}
               onClick={() => setLines(lines.filter((_, j) => j !== i))}
-              className="icon-btn h-9 w-9 shrink-0 hover:text-[var(--danger)]"
+              className="icon-btn h-11 w-11 shrink-0 hover:text-[var(--danger)]"
             >
               <Trash2 size={16} strokeWidth={1.5} />
             </button>
@@ -899,7 +899,7 @@ function CashRegisterPage(props: { date: string; day: Day }) {
         <button
           type="button"
           onClick={() => setLines([...lines, { name: "", amount: "" }])}
-          className="mt-3 flex items-center gap-1.5 rounded-[10px] border border-dashed border-[var(--border)] px-4 py-2 font-medium text-[var(--dim)] transition-colors hover:text-[var(--text)]"
+          className="mt-3 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-[10px] border border-dashed border-[var(--border)] px-4 py-3 font-medium text-[var(--dim)] transition-colors hover:text-[var(--text)] sm:w-auto sm:justify-start"
         >
           <Plus size={16} strokeWidth={1.5} /> {t("addLine")}
         </button>
@@ -921,7 +921,7 @@ function CashRegisterPage(props: { date: string; day: Day }) {
 
       {/* নোট গণনা — the only collapsible section */}
       <section className="mt-6 border-t border-[var(--border)] pt-3">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <h3 className="text-lg font-medium">{t("noteCounting")}</h3>
           <span className="tnum font-medium">{taka(notesTotal)}</span>
           <button
@@ -942,7 +942,7 @@ function CashRegisterPage(props: { date: string; day: Day }) {
                   key={d}
                   className="flex items-center gap-2 border-b border-[var(--border)] py-1.5 last:border-0"
                 >
-                  <span className="tnum w-24 shrink-0 font-medium">৳{formatTaka(d * 100)}</span>
+                  <span className="tnum w-[4.25rem] shrink-0 font-medium sm:w-24">৳{formatTaka(d * 100)}</span>
                   <span className="text-[var(--dim)]">×</span>
                   <input
                     aria-label={t("noteCountLabel", { d })}
@@ -951,10 +951,10 @@ function CashRegisterPage(props: { date: string; day: Day }) {
                     value={counts[d] ?? ""}
                     onChange={(e) => setCounts({ ...counts, [d]: e.target.value })}
                     placeholder="0"
-                    className="tnum w-20 border-b border-[var(--border)] bg-transparent py-1 text-center text-lg font-medium outline-none focus:border-[var(--accent)]"
+                    className="tnum min-h-11 w-16 shrink-0 border-b border-[var(--border)] bg-transparent py-2 text-center text-lg font-medium outline-none focus:border-[var(--accent)] sm:w-20"
                   />
                   <span className="text-sm text-[var(--dim)]">{t("pieces")}</span>
-                  <span className="tnum ml-auto font-medium">
+                  <span className="tnum ml-auto min-w-0 whitespace-nowrap text-right text-[15px] font-medium sm:text-base">
                     {c > 0 ? taka(d * c * 100) : "—"}
                   </span>
                 </div>
@@ -1132,7 +1132,7 @@ function AgentPanel(props: { date: string; page: Page; onApplied: () => void }) 
             if (!muted) window.speechSynthesis?.cancel();
           }}
           aria-label={muted ? t("voiceOn") : t("voiceOff")}
-          className="btn-quiet bg-[var(--surface)] text-xs"
+          className="btn-quiet shrink-0 bg-[var(--surface)] text-sm"
         >
           {muted ? <VolumeX size={16} strokeWidth={1.5} /> : <Volume2 size={16} strokeWidth={1.5} />}
           {muted ? t("soundOff") : t("soundOn")}
@@ -1331,7 +1331,7 @@ function PdfBar(props: { date: string; day: Day | undefined }) {
           type="button"
           onClick={() => generate.mutate()}
           disabled={generate.isPending}
-          className="btn-primary flex-1 px-3"
+          className="btn-primary flex-1 px-2 text-[15px] leading-tight sm:px-3 sm:text-base"
         >
           <Download size={16} strokeWidth={1.5} />
           {generate.isPending ? t("pdfMaking") : t("pdfDownload")}
@@ -1339,7 +1339,7 @@ function PdfBar(props: { date: string; day: Day | undefined }) {
         <button
           type="button"
           onClick={share}
-          className="btn-secondary flex-1 px-3"
+          className="btn-secondary flex-1 px-2 text-[15px] leading-tight sm:px-3 sm:text-base"
         >
           <Share2 size={16} strokeWidth={1.5} /> {t("pdfShare")}
         </button>
@@ -1482,7 +1482,7 @@ function EyeToggle(props: { shown: boolean; onToggle: () => void }) {
       onClick={props.onToggle}
       aria-label={props.shown ? t("hidePassword") : t("showPassword")}
       title={props.shown ? t("hidePassword") : t("showPassword")}
-      className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-[var(--dim)] transition hover:text-[var(--text)]"
+      className="absolute right-0.5 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-[var(--dim)] transition hover:text-[var(--text)]"
     >
       {props.shown ? (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>
@@ -1572,10 +1572,10 @@ function AuthScreen(props: {
 
   return (
     <main
-      className="relative z-10 mx-auto flex min-h-full w-full max-w-md flex-col justify-center px-4 py-10"
+      className="relative z-10 mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-4 py-6 sm:py-10"
       style={{ paddingTop: "env(safe-area-inset-top)" }}
     >
-      <div className="auth-card rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-5">
+      <div className="auth-card rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
         <h1 className="text-center text-2xl font-semibold"><AnimatedText text="Agent Cash" /></h1>
         <h2 key={mode} className="auth-line mt-5 text-lg font-medium" style={{ animationDelay: "150ms" }}>{title}</h2>
 
@@ -1659,19 +1659,19 @@ function AuthScreen(props: {
             <>
               <p>
                 {t("noAccount")}{" "}
-                <button type="button" className="font-medium text-[var(--accent)]" onClick={() => switchMode("signup")}>
+                <button type="button" className="inline-flex min-h-11 items-center px-2 font-medium text-[var(--accent)]" onClick={() => switchMode("signup")}>
                   {t("signupTitle")}
                 </button>
               </p>
               <p>
-                <button type="button" className="text-[var(--dim)]" onClick={() => switchMode("forgot")}>
+                <button type="button" className="inline-flex min-h-11 items-center px-2 text-[var(--dim)]" onClick={() => switchMode("forgot")}>
                   {t("forgotLink")}
                 </button>
               </p>
             </>
           ) : (
             <p>
-              <button type="button" className="font-medium text-[var(--accent)]" onClick={() => switchMode("login")}>
+              <button type="button" className="inline-flex min-h-11 items-center px-2 font-medium text-[var(--accent)]" onClick={() => switchMode("login")}>
                 {t("backToLogin")}
               </button>
             </p>
@@ -1768,7 +1768,7 @@ export function App() {
             type="button"
             aria-label={t("menuClose")}
             onClick={() => setMenuOpen(false)}
-            className="icon-btn h-9 w-9 bg-[var(--surface-alt)]"
+            className="icon-btn h-11 w-11 shrink-0 bg-[var(--surface-alt)]"
           >
             <X size={18} strokeWidth={1.8} />
           </button>
@@ -1800,8 +1800,11 @@ export function App() {
         </div>
       </aside>
       <main
-        className="relative z-10 mx-auto w-full max-w-2xl px-4 pb-10"
-        style={{ paddingTop: "env(safe-area-inset-top)" }}
+        className="relative z-10 mx-auto w-full max-w-2xl px-4"
+        style={{
+          paddingTop: "env(safe-area-inset-top)",
+          paddingBottom: "calc(env(safe-area-inset-bottom) + 40px)",
+        }}
       >
         {/* date picker — applies to every page */}
         <header className="pt-3">
@@ -1811,7 +1814,7 @@ export function App() {
                 type="button"
                 aria-label={t("menuOpen")}
                 onClick={() => setMenuOpen(true)}
-                className="icon-btn h-10 w-10 shrink-0 bg-[var(--surface-alt)]"
+                className="icon-btn h-11 w-11 shrink-0 bg-[var(--surface-alt)]"
               >
                 <Menu size={20} strokeWidth={1.8} />
               </button>
@@ -1838,13 +1841,13 @@ export function App() {
               type="button"
               aria-label={t("prevDay")}
               onClick={() => setDate(shiftDate(date, -1))}
-              className="icon-btn h-10 w-10 shrink-0 bg-[var(--surface-alt)]"
+              className="icon-btn h-11 w-11 shrink-0 bg-[var(--surface-alt)]"
             >
               <ChevronLeft size={18} strokeWidth={1.5} />
             </button>
             <div className="min-w-0 flex-1 text-center">
               <p className="truncate text-xl font-medium leading-tight">{formatDate(lang, date)}</p>
-              <label className="mt-0.5 flex items-center justify-center gap-1 text-sm text-[var(--dim)]">
+              <label className="mt-0.5 flex flex-wrap items-center justify-center gap-x-1 gap-y-0.5 text-sm text-[var(--dim)]">
                 <CalendarDays size={16} strokeWidth={1.5} />
                 <span>{t("changeDate")}</span>
                 <input
@@ -1854,7 +1857,7 @@ export function App() {
                   onChange={(e) => {
                     if (e.target.value) setDate(e.target.value);
                   }}
-                  className="tnum bg-transparent font-medium text-[var(--text)] outline-none"
+                  className="tnum min-h-11 max-w-full bg-transparent text-base font-medium text-[var(--text)] outline-none"
                 />
               </label>
             </div>
@@ -1862,7 +1865,7 @@ export function App() {
               type="button"
               aria-label={t("nextDay")}
               onClick={() => setDate(shiftDate(date, 1))}
-              className="icon-btn h-10 w-10 shrink-0 bg-[var(--surface-alt)]"
+              className="icon-btn h-11 w-11 shrink-0 bg-[var(--surface-alt)]"
             >
               <ChevronRight size={18} strokeWidth={1.5} />
             </button>

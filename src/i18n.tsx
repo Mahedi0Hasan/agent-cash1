@@ -478,7 +478,7 @@ export function LangToggle(props: { className?: string }) {
           type="button"
           aria-pressed={lang === o.id}
           onClick={() => setLang(o.id)}
-          className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+          className={`min-h-11 rounded-lg px-4 py-2.5 text-sm font-medium transition-colors ${
             lang === o.id
               ? "bg-[var(--ink)] text-[var(--on-ink)]"
               : "text-[var(--dim)]"
